@@ -874,19 +874,23 @@ def draw_finder_icon(c, cx, cy, s):
 
 
 def draw_launchpad_icon(c, cx, cy, s):
-    """Launchpad: grade de aplicativos coloridos sobre fundo escuro."""
+    """Launchpad: base escura simples com uma grade de nove quadrados coloridos."""
     x1, y1, x2, y2 = cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2
-    round_rect(c, x1, y1, x2, y2, s * 0.23, fill="#343B68", outline="")
-    colors = ("#F2C94C", "#56CCF2", "#EB5757", "#6FCF97", "#BB6BD9",
-              "#F2994A", "#2D9CDB", "#27AE60", "#9B51E0")
-    cell = s * 0.19
-    gap = s * 0.08
+    round_rect(c, x1, y1, x2, y2, s * 0.28, fill="#1B1D20", outline="#55585B",
+               width=max(1, s * 0.018))
+    colors = ("#45C95B", "#E7BD39", "#E78632",
+              "#D94D43", "#AAB8BD", "#D8465A",
+              "#963AC5", "#36BBD4", "#38B98D")
+    tile = s * 0.19
+    spacing = s * 0.07
     for row in range(3):
         for col in range(3):
-            x = cx + (col - 1) * (cell + gap)
-            y = cy + (row - 1) * (cell + gap)
-            round_rect(c, x - cell / 2, y - cell / 2, x + cell / 2, y + cell / 2,
-                       cell * 0.25, fill=colors[row * 3 + col], outline="")
+            x = cx + (col - 1) * (tile + spacing)
+            y = cy + (row - 1) * (tile + spacing)
+            color = colors[row * 3 + col]
+            left, top = x - tile / 2, y - tile / 2
+            right, bottom = x + tile / 2, y + tile / 2
+            c.create_rectangle(left, top, right, bottom, fill=color, outline="")
 
 
 
@@ -1693,7 +1697,8 @@ class DesktopWindow:
                 im = canvas_im
             elif mode in ("fill", "fit"):
                 f = max(sw / iw, sh / ih) if mode == "fill" else min(sw / iw, sh / ih)
-                nw, nh = max(1, int(iw * f)), max(1, int(ih * f))
+                # Arredondar para cima evita deixar uma faixa sem cobertura nas bordas.
+                nw, nh = max(1, math.ceil(iw * f)), max(1, math.ceil(ih * f))
                 im = im.resize((nw, nh), Image.LANCZOS)
             photo = ImageTk.PhotoImage(im, master=self.app.root)
             self._refs.append(photo)
@@ -1711,13 +1716,13 @@ class DesktopWindow:
             return True
         if mode in ("fill", "fit"):
             f = max(sw / iw, sh / ih) if mode == "fill" else min(sw / iw, sh / ih)
-            img = self._scale_photo(img, f)
+            img = self._scale_photo(img, f, cover=(mode == "fill"))
         self._refs.append(img)
         c.create_image(sw // 2, sh // 2, image=img)
         return True
 
     @staticmethod
-    def _scale_photo(img, factor):
+    def _scale_photo(img, factor, cover=False):
         """Sem Pillow: aproxima a escala por uma fração a/b (zoom inteiro + subsample)."""
         iw, ih = img.width(), img.height()
         best, err = (1, 1), 1e9
@@ -1725,7 +1730,10 @@ class DesktopWindow:
             if max(iw, ih) * a > 6000:
                 break
             for b in range(1, 9):
-                e = abs(a / b - factor)
+                scale = a / b
+                if cover and scale < factor:
+                    continue
+                e = abs(scale - factor)
                 if e < err:
                     best, err = (a, b), e
         a, b = best
