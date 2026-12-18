@@ -131,6 +131,7 @@ SPI_GETWORKAREA = 0x0030
 DWMWA_CLOAKED, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND = 14, 33, 2
 # Teclado
 VK_MENU, VK_VOLUME_MUTE, VK_VOLUME_DOWN, VK_VOLUME_UP = 0x12, 0xAD, 0xAE, 0xAF
+VK_LWIN, VK_RWIN = 0x5B, 0x5C
 KEYEVENTF_KEYUP = 0x0002
 # AppBar
 ABM_NEW, ABM_REMOVE, ABM_QUERYPOS, ABM_SETPOS = 0, 1, 2, 3
@@ -769,7 +770,8 @@ class AppBar:
 class Config:
     DEFAULTS = {"pinned": [], "wallpaper": "", "wallpaper_mode": "fill", "theme": "auto",
                 "launchpad_theme": "auto",
-                "show_hidden": False, "finder_view": "icons", "dock_magnify": True}
+                "show_hidden": False, "finder_view": "icons", "dock_magnify": True,
+                "dock_icon_size": 32, "launchpad_icon_size": 48, "dock_autohide": True}
 
     def __init__(self):
         self.data = json.loads(json.dumps(self.DEFAULTS))
@@ -1095,6 +1097,18 @@ def png_rgb(w, h, rgb):
             + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
 
+def png_rgba(w, h, rgba):
+    """Monta um PNG RGBA 8 bits em memória."""
+    stride = w * 4
+    raw = b"".join(b"\x00" + bytes(rgba[y * stride:(y + 1) * stride]) for y in range(h))
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
 class IconManager:
     """
     Extrai ícones em threads de segundo plano e entrega tk.PhotoImage na thread da UI.
@@ -1117,11 +1131,11 @@ class IconManager:
         for i in range(workers):
             threading.Thread(target=self._worker, daemon=True, name=f"icones-{i}").start()
 
-    def get(self, spec, size, bg, callback=None, key=None, key_rows=0):
+    def get(self, spec, size, bg, callback=None, key=None, key_rows=0, transparent=False):
         """Retorna a PhotoImage em cache ou None (e agenda a extração, chamando callback depois)."""
         if not spec:
             return None
-        k = (tuple(spec), int(size), bg, key, int(key_rows))
+        k = (tuple(spec), int(size), bg, key, int(key_rows), bool(transparent))
         if k in self.photos:
             return self.photos[k]
         first = k not in self.pending
@@ -1148,10 +1162,10 @@ class IconManager:
                 break
             data = None
             try:
-                spec, size, bg, key, key_rows = k
+                spec, size, bg, key, key_rows, transparent = k
                 raw = self._raw(spec, size)
                 if raw:
-                    data = self._encode(raw, size, bg, key, key_rows)
+                    data = self._encode(raw, size, bg, key, key_rows, transparent)
             except Exception:
                 log.debug("Falha ao gerar ícone %r", k, exc_info=True)
             self.app.post(lambda k=k, d=data: self._deliver(k, d))
@@ -1253,10 +1267,15 @@ class IconManager:
         return None
 
     @staticmethod
-    def _encode(raw, size, bg, key, key_rows):
+    def _encode(raw, size, bg, key, key_rows, transparent=False):
         """Pré-multiplica, redimensiona, compõe o alfa sobre o fundo e gera PNG base64."""
         w, h, px = raw
         pm = bytearray(px)
+        if transparent:
+            if (w, h) != (size, size):
+                pm = resample(w, h, pm, size, size)
+                w = h = size
+            return base64.b64encode(png_rgba(w, h, pm))
         for i in range(0, len(pm), 4):
             a = pm[i + 3]
             if a != 255:
@@ -1647,7 +1666,7 @@ class DesktopWindow:
         self._render_default()
 
     def _render_default(self):
-        """Wallpaper padrão: gradiente + formas geométricas minimalistas."""
+        """Wallpaper padrão: apenas um gradiente."""
         c, t = self.canvas, self.app.theme.c
         sw, sh = self.app.screen
         top, bot = hex_to_rgb(t["wall_top"]), hex_to_rgb(t["wall_bottom"])
@@ -1656,17 +1675,6 @@ class DesktopWindow:
             f = y / max(1, sh)
             col = "#%02x%02x%02x" % tuple(int(top[i] + (bot[i] - top[i]) * f) for i in range(3))
             c.create_rectangle(0, y, sw, y + band, fill=col, outline="")
-        r = sh * 0.34
-        c.create_oval(sw * 0.70 - r, sh * 0.40 - r, sw * 0.70 + r, sh * 0.40 + r, fill=t["wall_a"], outline="")
-        r2 = sh * 0.16
-        c.create_oval(sw * 0.56 - r2, sh * 0.62 - r2, sw * 0.56 + r2, sh * 0.62 + r2, fill="", outline=t["wall_c"],
-                      width=S(2))
-        c.create_polygon(sw * 0.08, sh * 0.92, sw * 0.26, sh * 0.52, sw * 0.40, sh * 0.92, fill=t["wall_b"], outline="")
-        round_rect(c, sw * 0.16, sh * 0.16, sw * 0.32, sh * 0.30, S(26), fill="", outline=t["wall_line"], width=S(2))
-        c.create_oval(sw * 0.84, sh * 0.74, sw * 0.84 + S(18), sh * 0.74 + S(18), fill=t["wall_c"], outline="")
-        for i in range(5):
-            y = sh * 0.80 + i * S(14)
-            c.create_line(sw * 0.62, y, sw * 0.80, y, fill=t["wall_line"], width=S(1))
 
     def _render_image(self, path, mode):
         c = self.canvas
@@ -1737,6 +1745,7 @@ class TopBar:
         self.h = S(30)
         self.level, self.muted = 50, False
         self.popover = None
+        self.logo_icon = None
         sw, _ = app.screen
         self.top = tk.Toplevel(app.root)
         self.top.overrideredirect(True)
@@ -1783,12 +1792,21 @@ class TopBar:
     def _draw_logo(self, hover):
         c, t = self.logo, self.app.theme.c
         c.delete("all")
-        cx, cy, r = S(22), self.h / 2, S(7)
         if hover:
             round_rect(c, S(6), S(4), S(38), self.h - S(4), S(6), fill=t["hover"], outline="")
-        # Símbolo geométrico simples: losango com um círculo central
-        c.create_polygon(cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy, fill=t["text"], outline="")
-        c.create_oval(cx - S(2.5), cy - S(2.5), cx + S(2.5), cy + S(2.5), fill=t["bar"], outline="")
+        if self.logo_icon:
+            c.create_image(S(22), self.h / 2, image=self.logo_icon)
+        else:
+            self.logo_icon = self.app.icons.get(
+                ("shell", "shell:Desktop"), S(16), t["bar"], callback=self._desktop_icon_ready,
+                transparent=True)
+            if self.logo_icon:
+                c.create_image(S(22), self.h / 2, image=self.logo_icon)
+
+    def _desktop_icon_ready(self, image):
+        if image:
+            self.logo_icon = image
+            self._draw_logo(False)
 
     def _open_menu(self, _e=None):
         x, y = self.logo.winfo_rootx(), self.top.winfo_rooty() + self.h
@@ -1920,7 +1938,12 @@ class Dock:
         self.win_h = self.tip + (self.maxs - self.base) + self.bar_h + self.margin
         self.items, self.sizes, self.targets, self.rects = [], [], [], []
         self.mouse_x, self.hover, self.animating, self._sig = None, None, False, None
+        self._hide_after = None
+        self._win_key_down = False
+        self.appbar = None
+        self.visible = not app.config["dock_autohide"]
         sw, sh = app.screen
+        self.bottom = sh
         self.top = tk.Toplevel(app.root)
         self.top.overrideredirect(True)
         self.top.attributes("-topmost", True)
@@ -1934,11 +1957,79 @@ class Dock:
         self.canvas.bind("<Button-1>", self._on_click)
         self.canvas.bind("<Button-3>", self._on_menu)
         self.top.after(60, lambda: app.own_hwnds.__setitem__(Win.hwnd_of(self.top), "Finder"))
+        if not self.visible:
+            self.top.geometry(f"{sw}x2+0+{sh - 2}")
+        self.top.after(100, self._watch_bottom_edge)
         self.refresh(force=True)
 
     def place(self, bottom):
         sw, _ = self.app.screen
-        self.top.geometry(f"{sw}x{self.win_h}+0+{bottom - self.win_h}")
+        self.bottom = bottom
+        if self.visible:
+            self.top.geometry(f"{sw}x{self.win_h}+0+{bottom - self.win_h}")
+        else:
+            self.top.geometry(f"{sw}x2+0+{self.app.screen[1] - 2}")
+
+    def set_autohide(self, enabled):
+        self.visible = not enabled
+        if self.appbar:
+            self.appbar.remove()
+            self.app.appbars.remove(self.appbar)
+            self.appbar = None
+            self.app._register_dock_appbar()
+        else:
+            self.place(self.app.screen[1])
+
+    def _show(self):
+        if self._hide_after:
+            self.top.after_cancel(self._hide_after)
+            self._hide_after = None
+        if not self.visible:
+            self.visible = True
+            self.place(self.app.screen[1])
+
+    def _schedule_hide(self):
+        if self.app.config["dock_autohide"]:
+            if self._hide_after:
+                self.top.after_cancel(self._hide_after)
+            self._hide_after = self.top.after(350, self._hide)
+
+    def _hide(self):
+        self._hide_after = None
+        if self.app.config["dock_autohide"] and self.visible:
+            point = wintypes.POINT()
+            _, spans = self._layout([self.base] * len(self.items))
+            if (user32.GetCursorPos(ctypes.byref(point)) and spans and
+                    spans[0][0] <= point.x <= spans[-1][1] and
+                    self.bottom - self.margin - self.bar_h <= point.y <= self.bottom):
+                self._hide_after = self.top.after(350, self._hide)
+                return
+            self.visible = False
+            self.place(self.app.screen[1])
+
+    def _watch_bottom_edge(self):
+        win_key_down = bool(user32.GetAsyncKeyState(VK_LWIN) & 0x8000 or
+                            user32.GetAsyncKeyState(VK_RWIN) & 0x8000)
+        if win_key_down and not self._win_key_down and self.app.config["dock_autohide"]:
+            self._show()
+            self._hide_after = self.top.after(3000, self._hide)
+        self._win_key_down = win_key_down
+        if self.app.config["dock_autohide"] and not self.visible:
+            point = wintypes.POINT()
+            if user32.GetCursorPos(ctypes.byref(point)) and point.y >= self.app.screen[1] - 2:
+                self._show()
+        if self.app.running:
+            self.top.after(100, self._watch_bottom_edge)
+
+    def set_icon_size(self, size):
+        self.base = S(size)
+        self.maxs = self.base + S(16)
+        self.bar_h = self.base + 2 * self.pad + self.dot
+        self.win_h = self.tip + (self.maxs - self.base) + self.bar_h + self.margin
+        self.sizes = [self.base] * len(self.items)
+        self.targets = list(self.sizes)
+        self.place(self.bottom)
+        self.refresh(force=True)
 
     # ---------- composição dos itens ----------
     def _build_items(self):
@@ -2112,6 +2203,7 @@ class Dock:
         return None
 
     def _on_motion(self, e):
+        self._show()
         bar_top = self.win_h - self.margin - self.bar_h
         if e.y < bar_top - (self.maxs - self.base) and self.mouse_x is None:
             return
@@ -2124,6 +2216,7 @@ class Dock:
         self.mouse_x, self.hover = None, None
         self._compute_targets()
         self._animate()
+        self._schedule_hide()
 
     def _on_click(self, e):
         i = self._hit(e.x, e.y)
@@ -2269,7 +2362,8 @@ class Launchpad:
             apps = [a for a in apps if q in a.name.casefold()]
         self.filtered = apps
         W = max(cv.winfo_width(), S(400))
-        cell_w, cell_h, ic = S(140), S(132), S(48)
+        ic = S(self.app.config["launchpad_icon_size"])
+        cell_w, cell_h = max(S(116), ic + S(92)), max(S(112), ic + S(84))
         cols = max(3, min(10, (W - S(160)) // cell_w))
         x0, y0 = (W - cols * cell_w) // 2, S(20)
         for i, a in enumerate(apps):
@@ -3199,9 +3293,32 @@ class PreferencesWindow(MacWindow):
                             command=lambda: app.set_launchpad_theme_mode(self.launchpad_theme.get())).pack(
                                 side="left", padx=(0, S(14)))
         heading("Dock")
+        self.dock_size = tk.StringVar(value=str(app.config["dock_icon_size"]))
+        row = tk.Frame(b, bg=c["window"])
+        row.pack(anchor="w", padx=pad, pady=(0, S(6)))
+        tk.Label(row, text="Tamanho dos ícones:", bg=c["window"], fg=c["text"],
+                 font=("Segoe UI", 9)).pack(side="left", padx=(0, S(8)))
+        ttk.Combobox(row, textvariable=self.dock_size, values=("24", "32", "40", "48", "56", "64"),
+                     state="readonly", width=5).pack(side="left")
+        self.dock_size.trace_add("write", lambda *_: app.set_option("dock_icon_size", int(self.dock_size.get())))
         self.magnify = tk.BooleanVar(value=app.config["dock_magnify"])
         ttk.Checkbutton(b, text="Ampliar ícones ao passar o mouse", variable=self.magnify, style="Mac.TCheckbutton",
                         command=lambda: app.set_option("dock_magnify", self.magnify.get())).pack(anchor="w", padx=pad)
+        self.dock_autohide = tk.BooleanVar(value=app.config["dock_autohide"])
+        ttk.Checkbutton(b, text="Ocultar Dock automaticamente", variable=self.dock_autohide,
+                        style="Mac.TCheckbutton",
+                        command=lambda: app.set_option("dock_autohide", self.dock_autohide.get())).pack(
+                            anchor="w", padx=pad)
+        heading("Launchpad")
+        self.launchpad_size = tk.StringVar(value=str(app.config["launchpad_icon_size"]))
+        row = tk.Frame(b, bg=c["window"])
+        row.pack(anchor="w", padx=pad)
+        tk.Label(row, text="Tamanho dos ícones:", bg=c["window"], fg=c["text"],
+                 font=("Segoe UI", 9)).pack(side="left", padx=(0, S(8)))
+        ttk.Combobox(row, textvariable=self.launchpad_size, values=("24", "32", "40", "48", "56", "64"),
+                     state="readonly", width=5).pack(side="left")
+        self.launchpad_size.trace_add("write",
+                                      lambda *_: app.set_option("launchpad_icon_size", int(self.launchpad_size.get())))
         tk.Label(b, text="Atalho: Ctrl+Espaço abre a busca do Launchpad",
                  bg=c["window"], fg=c["subtext"], font=("Segoe UI", 8)).pack(anchor="w", padx=pad, pady=(S(20), 0))
         tk.Label(b, text=f"Configurações: {CONFIG_PATH}", bg=c["window"], fg=c["subtext"],
@@ -3373,15 +3490,20 @@ class App:
             if rect:
                 self.appbars.append(ab)
                 self.topbar.top.geometry(f"{rect[2] - rect[0]}x{self.topbar.h}+{rect[0]}+{rect[1]}")
-            ab2 = AppBar(Win.hwnd_of(self.dock.top), ABE_BOTTOM, self.dock.reserve)
-            rect2 = ab2.register()
-            if rect2:
-                self.appbars.append(ab2)
-                self.dock.place(rect2[3])
-            else:
-                self.dock.place(sh)
+            self._register_dock_appbar()
         except Exception:
             log.exception("Falha ao registrar AppBars")
+
+    def _register_dock_appbar(self):
+        thickness = 2 if self.config["dock_autohide"] else self.dock.reserve
+        ab = AppBar(Win.hwnd_of(self.dock.top), ABE_BOTTOM, thickness)
+        rect = ab.register()
+        if rect:
+            self.appbars.append(ab)
+            self.dock.appbar = ab
+            self.dock.place(rect[3])
+        else:
+            self.dock.place(self.screen[1])
 
     def _refresh_volume(self):
         try:
@@ -3635,7 +3757,14 @@ class App:
 
     def set_option(self, key, value):
         self.config[key] = value
-        self.dock.refresh(force=True)
+        if key == "dock_icon_size":
+            self.dock.set_icon_size(value)
+        elif key == "dock_autohide":
+            self.dock.set_autohide(value)
+        elif key == "launchpad_icon_size":
+            self.launchpad.render()
+        else:
+            self.dock.refresh(force=True)
 
     # ---------- ciclo de vida ----------
     def cleanup(self):
