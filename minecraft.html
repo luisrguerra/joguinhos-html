@@ -125,7 +125,7 @@ body.mobile #itemname{bottom:calc(64px + env(safe-area-inset-bottom))}
 <div id="overlay">
   <div class="menu">
     <div class="logo-wrap"><h1 class="logo">MINECRAFT</h1><span class="splash" id="splash"></span></div>
-    <p class="subtitle" id="subtitle">clone de voxels em WebGPU puro · mundo infinito com biomas gerado no seu navegador</p>
+    <p class="subtitle" id="subtitle">mundo infinito com biomas gerado no seu navegador</p>
     <button class="btn" id="playbtn">JOGAR</button>
     <div class="controls" id="desktopcontrols">
       <div><kbd>W A S D</kbd> / <kbd>LS</kbd> mover</div><div><kbd>Mouse</kbd> / <kbd>RS</kbd> olhar</div>
@@ -3513,7 +3513,7 @@ function updateDebug(){
   const bio=BIOME_NAME[biomeFrom(h,t,m)];
   const hh=Math.floor(tod*24),mm=Math.floor((tod*24%1)*60);
   debugEl.textContent=
-`Minecraft Web (r128)
+`Minecraft Web
 XYZ: ${p.x.toFixed(3)} / ${p.y.toFixed(3)} / ${p.z.toFixed(3)}
 Bloco: ${bx} ${Math.floor(p.y)} ${bz} · Chunk: ${bx>>4} ${bz>>4}
 Bioma: ${bio}
