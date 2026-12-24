@@ -97,6 +97,17 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
 #rotatehint .icon{font-size:54px;animation:rothint 1.6s ease-in-out infinite}
 #rotatehint p{font-size:22px;max-width:420px;margin:0}
 @keyframes rothint{0%,100%{transform:rotate(0deg)}50%{transform:rotate(90deg)}}
+#graphicsmenu{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.72)}
+#graphicsmenu.open{display:flex}
+.gfx-box{background:#c6c6c6;border:4px solid #373737;padding:24px 28px;width:min(560px,92vw);max-height:92vh;overflow-y:auto;box-shadow:inset -4px -4px 0 #555,inset 4px 4px 0 #fff;text-align:center;color:#373737}
+.gfx-title{font-family:'Press Start 2P';font-size:16px;margin-bottom:20px;text-shadow:1px 1px 0 #fff}
+.gfx-row{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.gfx-label{font-size:24px;text-shadow:1px 1px 0 #fff}
+.gfx-control{display:flex;flex-direction:column;align-items:center;gap:8px}
+#rd-slider,#res-slider{width:100%;accent-color:#3f7f3f;cursor:pointer}
+.gfx-value{font-size:22px;color:#2b2b2b;text-shadow:1px 1px 0 #fff}
+.gfx-hint{font-size:18px;color:#4a4a4a;margin-bottom:18px;line-height:1.2}
+.gfx-back{min-width:200px;padding:12px 30px;font-size:13px}
 </style>
 </head>
 <body>
@@ -127,6 +138,7 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
     <div class="logo-wrap"><h1 class="logo">MINECRAFT</h1><span class="splash" id="splash"></span></div>
     <p class="subtitle" id="subtitle">mundo infinito com biomas gerado no seu navegador</p>
     <button class="btn" id="playbtn">JOGAR</button>
+    <button class="btn" id="gfxbtn">GRÁFICOS</button>
     <div class="controls" id="desktopcontrols">
       <div><kbd>W A S D</kbd> / <kbd>LS</kbd> mover</div><div><kbd>Mouse</kbd> / <kbd>RS</kbd> olhar</div>
       <div><kbd>Espaço</kbd> / <kbd>A</kbd> pular · 2× voar</div><div><kbd>Ctrl</kbd> / <kbd>L3</kbd> correr</div>
@@ -144,6 +156,28 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
     <p class="foot" id="footnote">WebGL 1.0 · Tone.js · texturas procedurais · controles touch no estilo Minecraft Pocket Edition (clássico) + suporte a Controle de Xbox</p>
   </div>
 </div>
+<div id="graphicsmenu">
+  <div class="gfx-box">
+    <div class="gfx-title">GRÁFICOS</div>
+    <div class="gfx-row">
+      <label class="gfx-label" for="rd-slider">Distância de renderização</label>
+      <div class="gfx-control">
+        <input type="range" id="rd-slider" min="4" max="24" step="1" value="15">
+        <div class="gfx-value" id="rd-value">15 chunks · 240 blocos</div>
+      </div>
+    </div>
+    <div class="gfx-hint">Afeta o raio de chunks carregados e a névoa. Valores maiores exigem mais do dispositivo.</div>
+    <div class="gfx-row">
+      <label class="gfx-label" for="res-slider">Resolução interna</label>
+      <div class="gfx-control">
+        <input type="range" id="res-slider" min="25" max="100" step="5" value="100">
+        <div class="gfx-value" id="res-value">100%</div>
+      </div>
+    </div>
+    <div class="gfx-hint">Reduz a resolução do render 3D sem mudar o tamanho da tela. Valores menores melhoram o desempenho.</div>
+    <button class="btn gfx-back" id="gfx-back">VOLTAR</button>
+  </div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 <script>
 'use strict';
@@ -156,7 +190,8 @@ const isMobile = (('ontouchstart' in window) || navigator.maxTouchPoints > 0) &&
 if(isMobile) document.body.classList.add('mobile');
 const CH=80;                     // altura do mundo
 const SEA=31;                    // nível do mar
-const R=isMobile?9:15;           // raio de chunks carregados (reduzido no celular p/ desempenho)
+let R=isMobile?9:15;             // raio de chunks carregados (ajustável no menu de gráficos)
+const RD_MIN=4,RD_MAX=24;        // limites do raio de renderização (em chunks)
 const REACH=5.5;                 // alcance de interação
 const GRAVITY=30,JUMP_VEL=8.7,MAX_FALL=-55;
 const SPEED_WALK=4.35,SPEED_SPRINT=5.65,SPEED_SNEAK=1.35,SPEED_SWIM=3.2;
@@ -889,10 +924,12 @@ canvas.addEventListener('webglcontextlost',e=>{
   location.reload();
 });
 const pixelRatio=Math.min(window.devicePixelRatio||1,isMobile?1.25:2);
+let resScale=1;
 let renderWidth=0,renderHeight=0;
 function resizeGPU(){
-  const w=Math.max(1,Math.floor(innerWidth*pixelRatio));
-  const h=Math.max(1,Math.floor(innerHeight*pixelRatio));
+  const pr=pixelRatio*resScale;
+  const w=Math.max(1,Math.floor(innerWidth*pr));
+  const h=Math.max(1,Math.floor(innerHeight*pr));
   if(w===renderWidth&&h===renderHeight)return;
   renderWidth=canvas.width=w;renderHeight=canvas.height=h;
   canvas.style.width=innerWidth+'px';
@@ -1993,7 +2030,7 @@ function updateGamepad(dt) {
     gamepadState.dig = false; gamepadState.place = false;
     return;
   }
-  if (!started && gp.buttons.some(b => b.pressed)) {
+  if (!started && !isGraphicsOpen && gp.buttons.some(b => b.pressed)) {
     initAudio();
     started = true;
     overlay.style.display = 'none';
@@ -2022,7 +2059,9 @@ function updateGamepad(dt) {
   const btnL3    = gp.buttons[10] && gp.buttons[10].pressed;
   const btnR3    = gp.buttons[11] && gp.buttons[11].pressed;  // clique do analógico direito
   if (btnPause && !gamepadState.prevPause && started) {
-    if (isSelectorOpen) {
+    if (isGraphicsOpen) {
+      toggleGraphicsMenu(false);
+    } else if (isSelectorOpen) {
       toggleBlockSelector(false);
     } else if (locked) {
       releaseLock();
@@ -2031,6 +2070,10 @@ function updateGamepad(dt) {
     }
   }
   gamepadState.prevPause = btnPause;
+  if (isGraphicsOpen) {
+    gamepadState.jump = false;
+    return;
+  }
   if (isSelectorOpen) {
     gamepadState.jump = false;
     menuNavCd -= dt;
@@ -3065,6 +3108,10 @@ function updateHand(dt){
 let started=false,locked=false,lastTap=0,lastW=0,sprintTap=false,bobPhase=0,showDebug=false;
 addEventListener('keydown',e=>{
   if(e.code==='Space')e.preventDefault();
+  if(isGraphicsOpen){
+    if(e.code==='Escape')toggleGraphicsMenu(false);
+    return;
+  }
   if(e.code==='KeyE' && started){
     e.preventDefault();
     // Permite ABRIR (bloqueado) e FECHAR (desbloqueado) o menu de blocos.
@@ -3122,6 +3169,7 @@ addEventListener('wheel',e=>{if(locked&&!isSelectorOpen)selectSlot((sel+(e.delta
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;
   resizeGPU();
+  updateResolutionUI();
 });
 /* ===================== CONTROLES TOUCH (CELULAR/TABLET) ====================
    Esquema "Clássico" do Pocket Edition (o mesmo usado no Bedrock mobile):
@@ -3152,7 +3200,7 @@ const MINE_CANCEL_MOVE=10;
 let touchLastJumpTap=0,touchLastFwdTap=0;
 function isTouchOnUI(t){
   const el=t.target;
-  return !!(el && el.closest && el.closest('.tbtn,#hotbar,#blockselector,#overlay,button'));
+  return !!(el && el.closest && el.closest('.tbtn,#hotbar,#blockselector,#overlay,#graphicsmenu,button'));
 }
 function stopLookHold(){
   if(lookHoldTimer){clearTimeout(lookHoldTimer);lookHoldTimer=null;}
@@ -3304,6 +3352,61 @@ if(isMobile){
 const overlay=document.getElementById('overlay');
 const subtitle=document.getElementById('subtitle');
 const playbtn=document.getElementById('playbtn');
+const gfxbtn=document.getElementById('gfxbtn');
+const graphicsMenuEl=document.getElementById('graphicsmenu');
+const rdSlider=document.getElementById('rd-slider');
+const rdValue=document.getElementById('rd-value');
+const resSlider=document.getElementById('res-slider');
+const resValue=document.getElementById('res-value');
+const gfxBack=document.getElementById('gfx-back');
+const RES_MIN=25,RES_MAX=100,RES_STEP=5;
+let resPercent=100;
+let isGraphicsOpen=false,wasLockedBeforeGraphics=false;
+function updateRenderDistanceUI(){
+  rdSlider.value=R;
+  rdValue.textContent=`${R} chunks · ${R*16} blocos`;
+}
+function setRenderDistance(v){
+  R=clamp(Math.round(v),RD_MIN,RD_MAX);
+  updateRenderDistanceUI();
+}
+rdSlider.min=RD_MIN;rdSlider.max=RD_MAX;
+rdSlider.addEventListener('input',()=>setRenderDistance(+rdSlider.value));
+function updateResolutionUI(){
+  resSlider.value=resPercent;
+  const pr=pixelRatio*(resPercent/100);
+  const w=Math.max(1,Math.floor(innerWidth*pr));
+  const h=Math.max(1,Math.floor(innerHeight*pr));
+  resValue.textContent=`${resPercent}% · ${w}×${h}`;
+  canvas.style.imageRendering=resPercent<100?'pixelated':'auto';
+}
+function setResolution(v){
+  resPercent=clamp(Math.round(v/RES_STEP)*RES_STEP,RES_MIN,RES_MAX);
+  resScale=resPercent/100;
+  resizeGPU();
+  updateResolutionUI();
+}
+resSlider.min=RES_MIN;resSlider.max=RES_MAX;resSlider.step=RES_STEP;
+resSlider.addEventListener('input',()=>setResolution(+resSlider.value));
+function toggleGraphicsMenu(forceState){
+  isGraphicsOpen=forceState!==undefined?forceState:!isGraphicsOpen;
+  graphicsMenuEl.classList.toggle('open',isGraphicsOpen);
+  if(isGraphicsOpen){
+    wasLockedBeforeGraphics=locked;
+    updateRenderDistanceUI();
+    updateResolutionUI();
+    releaseLock();
+  }else if(started && wasLockedBeforeGraphics){
+    requestLock();
+  }
+}
+gfxbtn.addEventListener('click',()=>{gfxbtn.blur();toggleGraphicsMenu(true);});
+gfxBack.addEventListener('click',()=>{gfxBack.blur();toggleGraphicsMenu(false);});
+graphicsMenuEl.addEventListener('click',e=>{
+  if(e.target===graphicsMenuEl)toggleGraphicsMenu(false);
+});
+updateRenderDistanceUI();
+updateResolutionUI();
 const splashEl=document.getElementById('splash');
 const SPLASHES=['100% arquivo único!','Cave fundo!','Biomas!','Veios de minério!',
   'Árvores de verdade!','Feito de ruído!','Também voa! (2× espaço)','Cuidado com o anoitecer!'];
@@ -3318,12 +3421,12 @@ splashEl.textContent=SPLASHES[(Math.random()*SPLASHES.length)|0];
    existe ou não faz sentido com toque) o estado é controlado manualmente. */
 function onLockChange(newLocked){
   locked=newLocked;
-  if(!isSelectorOpen) overlay.style.display=locked?'none':'flex';
+  if(!isSelectorOpen && !isGraphicsOpen) overlay.style.display=locked?'none':'flex';
   if(locked)started=true;
   else{
     for(const k in keys)keys[k]=false;
     mouseL=mouseR=false;sprintTap=false;
-    if(started && !isSelectorOpen){
+    if(started && !isSelectorOpen && !isGraphicsOpen){
       subtitle.textContent='jogo pausado — o mundo congelou no tempo';
       playbtn.textContent='CONTINUAR';
       splashEl.style.display='none';
@@ -3395,7 +3498,7 @@ function updateSky(dt){
     waterfx.style.background='rgba(230,70,10,.68)';
   }else{
     sceneFog.color.setRGB(s[0],s[1],s[2]);
-    sceneFog.near=120;sceneFog.far=240;
+    sceneFog.near=R*8;sceneFog.far=R*16;
     waterfx.style.opacity=0;
   }
   renderState.fogNear=sceneFog.near;
