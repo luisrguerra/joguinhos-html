@@ -30,7 +30,7 @@ canvas{display:block;image-rendering:auto}
 .selector-title{font-family:'Press Start 2P';font-size:14px;color:#373737;margin-bottom:15px;text-shadow:1px 1px 0 #fff}
 .selector-grid{display:grid;grid-template-columns:repeat(5, 1fr);gap:8px;max-height:300px;overflow-y:auto;padding:5px}
 .selector-slot{width:60px;height:60px;background:#8b8b8b;border:3px solid;border-color:#373737 #fff #fff #373737;display:grid;place-items:center;cursor:pointer;position:relative}
-.selector-slot:hover, .selector-slot.focused{background:#9e9e9e; border-color:#fff #373737 #373737 #fff; outline: 3px solid #ff0;}
+.selector-slot:hover, .selector-slot.focused{background:#9e9e9e; border-color:#fff #373737 #373737 #fff; outline: 3px solid #fff;}
 .selector-slot canvas{width:44px;height:44px;image-rendering:pixelated}
 #overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:10;display:flex;align-items:center;justify-content:center;image-rendering:pixelated;background-color:#4a4a4a;background-blend-mode:multiply;background-size:64px 64px}
 .menu{display:flex;flex-direction:column;align-items:center;gap:20px;padding:28px 24px;text-align:center;max-width:820px}
@@ -40,7 +40,7 @@ canvas{display:block;image-rendering:auto}
 @keyframes sp{50%{transform:rotate(-14deg) scale(1.09)}}
 .subtitle{margin:0;font-size:22px;color:#d6d6d6;text-shadow:1px 1px 0 #000;max-width:720px}
 .btn{min-width:280px;font-family:'Press Start 2P';font-size:15px;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.55);background:#6c6c6c;border:2px solid #000;padding:15px 46px;cursor:pointer;box-shadow:inset 2px 2px 0 rgba(255,255,255,.42),inset -2px -2px 0 rgba(0,0,0,.4)}
-.btn:hover,.btn.gamepad-focused{background:#7688b6}.btn.gamepad-focused{outline:3px solid #ff0;outline-offset:3px}.btn:active{transform:translateY(1px)}
+.btn:hover,.btn.gamepad-focused{background:#7688b6}.btn.gamepad-focused{outline:3px solid #fff;outline-offset:3px}.btn:active{transform:translateY(1px)}
 .controls{display:grid;grid-template-columns:auto auto;gap:6px 34px;font-size:20px;color:#e4e4e4;text-shadow:1px 1px 0 #000;text-align:left;margin-top:2px}
 .controls div{display:flex;align-items:center;gap:9px}
 .controls .mdi{font-size:20px;line-height:1;color:#ffe58a}
@@ -105,10 +105,11 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
 .gfx-label{font-size:24px;text-shadow:1px 1px 0 #fff}
 .gfx-control{display:flex;flex-direction:column;align-items:center;gap:8px}
 #rd-slider,#res-slider{width:100%;accent-color:#3f7f3f;cursor:pointer}
+.gfx-toggle{width:100%;padding:8px;font:inherit;font-size:20px;color:#2b2b2b;background:#eee;border:2px solid #373737;cursor:pointer}
 .gfx-value{font-size:22px;color:#2b2b2b;text-shadow:1px 1px 0 #fff}
 .gfx-hint{font-size:18px;color:#4a4a4a;margin-bottom:18px;line-height:1.2}
 .gfx-back{min-width:200px;padding:12px 30px;font-size:13px}
-#rd-slider.gamepad-focused,#res-slider.gamepad-focused,.gfx-back.gamepad-focused{outline:3px solid #ff0;outline-offset:3px}
+#rd-slider.gamepad-focused,#res-slider.gamepad-focused,#shading-toggle.gamepad-focused,.gfx-back.gamepad-focused{outline:3px solid #fff;outline-offset:3px}
 </style>
 </head>
 <body>
@@ -176,6 +177,12 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
       </div>
     </div>
     <div class="gfx-hint">Reduz a resolução do render 3D sem mudar o tamanho da tela. Valores menores melhoram o desempenho.</div>
+    <div class="gfx-row">
+      <div class="gfx-label" id="shading-label">Sombreamento dos blocos</div>
+      <div class="gfx-control">
+        <button type="button" class="gfx-toggle" id="shading-toggle" aria-labelledby="shading-label" aria-pressed="false">Normal</button>
+      </div>
+    </div>
     <button class="btn gfx-back" id="gfx-back">VOLTAR</button>
   </div>
 </div>
@@ -1883,9 +1890,11 @@ for(const F of FACES)for(const c of F.corners){
   c.ao=[o1,o2,o3];
 }
 const AO_CURVE=[.42,.64,.83,1];
+let blockShading='normal';
 function buildChunkMesh(ch){
   const {cx,cz,data}=ch;
   const P=[],U=[],C=[],I=[],WP=[],WU=[],WC=[],WI=[];
+  const useAmbientOcclusion=blockShading==='normal';
   const gb=(x,y,z)=>{
     if(y<0||y>=CH)return 0;
     if(x>=0&&x<16&&z>=0&&z<16)return data[(y*16+z)*16+x];
@@ -1917,7 +1926,7 @@ function buildChunkMesh(ch){
         pos.push(x+c.pos[0],vy,z+c.pos[2]);
         uvs.push((tu+.35+c.uv[0]*15.3)/atlasCanvas.width, (tv+.35+(1-c.uv[1])*15.3)/atlasCanvas.height);
         let l;
-        if(isW)l=F.shade;
+        if(isW||!useAmbientOcclusion)l=F.shade;
         else{
           const A=c.ao,bx=x+F.dir[0],by=y+F.dir[1],bz=z+F.dir[2];
           const s1=OPAQUE[gb(bx+A[0][0],by+A[0][1],bz+A[0][2])]?1:0;
@@ -1929,7 +1938,7 @@ function buildChunkMesh(ch){
         }
         cols.push(l,l,l);
       }
-      if(ao[0]+ao[3]>ao[1]+ao[2])inds.push(base,base+1,base+3,base,base+3,base+2);
+      if(useAmbientOcclusion&&ao[0]+ao[3]>ao[1]+ao[2])inds.push(base,base+1,base+3,base,base+3,base+2);
       else inds.push(base,base+1,base+2,base+2,base+1,base+3);
     }
   }
@@ -3416,6 +3425,7 @@ const rdSlider=document.getElementById('rd-slider');
 const rdValue=document.getElementById('rd-value');
 const resSlider=document.getElementById('res-slider');
 const resValue=document.getElementById('res-value');
+const shadingToggle=document.getElementById('shading-toggle');
 const gfxBack=document.getElementById('gfx-back');
 const RES_MIN=25,RES_MAX=100,RES_STEP=5;
 let resPercent=100;
@@ -3460,8 +3470,21 @@ function setResolution(v){
   resizeGPU();
   updateResolutionUI();
 }
+function setBlockShading(mode){
+  if(mode===blockShading)return;
+  blockShading=mode;
+  shadingToggle.textContent=mode==='basic'?'Básico (leve e otimizado)':'Normal';
+  shadingToggle.setAttribute('aria-pressed',String(mode==='basic'));
+  for(const ch of chunks.values()){
+    if(ch.mesh){destroyMesh(ch.mesh);ch.mesh=null;}
+    ch.built=false;
+  }
+}
 resSlider.min=RES_MIN;resSlider.max=RES_MAX;resSlider.step=RES_STEP;
 resSlider.addEventListener('input',()=>setResolution(+resSlider.value));
+shadingToggle.addEventListener('click',()=>{
+  setBlockShading(blockShading==='normal'?'basic':'normal');
+});
 function toggleGraphicsMenu(forceState){
   isGraphicsOpen=forceState!==undefined?forceState:!isGraphicsOpen;
   graphicsMenuEl.classList.toggle('open',isGraphicsOpen);
