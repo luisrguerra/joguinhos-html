@@ -40,7 +40,7 @@ canvas{display:block;image-rendering:auto}
 @keyframes sp{50%{transform:rotate(-14deg) scale(1.09)}}
 .subtitle{margin:0;font-size:22px;color:#d6d6d6;text-shadow:1px 1px 0 #000;max-width:720px}
 .btn{min-width:280px;font-family:'Press Start 2P';font-size:15px;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.55);background:#6c6c6c;border:2px solid #000;padding:15px 46px;cursor:pointer;box-shadow:inset 2px 2px 0 rgba(255,255,255,.42),inset -2px -2px 0 rgba(0,0,0,.4)}
-.btn:hover{background:#7688b6}.btn:active{transform:translateY(1px)}
+.btn:hover,.btn.gamepad-focused{background:#7688b6}.btn.gamepad-focused{outline:3px solid #ff0;outline-offset:3px}.btn:active{transform:translateY(1px)}
 .controls{display:grid;grid-template-columns:auto auto;gap:6px 34px;font-size:20px;color:#e4e4e4;text-shadow:1px 1px 0 #000;text-align:left;margin-top:2px}
 .controls div{display:flex;align-items:center;gap:9px}
 .controls .mdi{font-size:20px;line-height:1;color:#ffe58a}
@@ -108,6 +108,7 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
 .gfx-value{font-size:22px;color:#2b2b2b;text-shadow:1px 1px 0 #fff}
 .gfx-hint{font-size:18px;color:#4a4a4a;margin-bottom:18px;line-height:1.2}
 .gfx-back{min-width:200px;padding:12px 30px;font-size:13px}
+#rd-slider.gamepad-focused,#res-slider.gamepad-focused,.gfx-back.gamepad-focused{outline:3px solid #ff0;outline-offset:3px}
 </style>
 </head>
 <body>
@@ -2006,6 +2007,7 @@ const gamepadState = {
   prevJump: false,
   prevMenu: false,
   prevPause: false,
+  prevGraphicsBack: false,
   prevFlyToggle: false,
   prevLB: false,
   prevRB: false,
@@ -2030,12 +2032,6 @@ function updateGamepad(dt) {
     gamepadState.dig = false; gamepadState.place = false;
     return;
   }
-  if (!started && !isGraphicsOpen && gp.buttons.some(b => b.pressed)) {
-    initAudio();
-    started = true;
-    overlay.style.display = 'none';
-    requestLock();
-  }
   const deadZone = (v, threshold = 0.18) => Math.abs(v) > threshold ? v : 0;
   let axX = deadZone(gp.axes[0]);
   let axY = deadZone(gp.axes[1]);
@@ -2058,7 +2054,8 @@ function updateGamepad(dt) {
   const btnPause = (gp.buttons[9] && gp.buttons[9].pressed) || (gp.buttons[8] && gp.buttons[8].pressed);
   const btnL3    = gp.buttons[10] && gp.buttons[10].pressed;
   const btnR3    = gp.buttons[11] && gp.buttons[11].pressed;  // clique do analógico direito
-  if (btnPause && !gamepadState.prevPause && started) {
+  const pausePressed = btnPause && !gamepadState.prevPause;
+  if (pausePressed && started) {
     if (isGraphicsOpen) {
       toggleGraphicsMenu(false);
     } else if (isSelectorOpen) {
@@ -2072,6 +2069,67 @@ function updateGamepad(dt) {
   gamepadState.prevPause = btnPause;
   if (isGraphicsOpen) {
     gamepadState.jump = false;
+    const controls = [rdSlider, resSlider, gfxBack];
+    menuNavCd -= dt;
+    if (btnB && !gamepadState.prevGraphicsBack) {
+      toggleGraphicsMenu(false);
+    } else if (menuNavCd <= 0) {
+      let moved = false;
+      if (gamepadState.moveY < -0.5) {
+        graphicsFocusIndex = (graphicsFocusIndex + controls.length - 1) % controls.length;
+        moved = true;
+      } else if (gamepadState.moveY > 0.5) {
+        graphicsFocusIndex = (graphicsFocusIndex + 1) % controls.length;
+        moved = true;
+      } else if (Math.abs(gamepadState.moveX) > 0.5 && graphicsFocusIndex < 2) {
+        const slider = controls[graphicsFocusIndex];
+        const step = Number(slider.step) || 1;
+        slider.value = String(clamp(
+          Number(slider.value) + (gamepadState.moveX > 0 ? step : -step),
+          Number(slider.min),
+          Number(slider.max)
+        ));
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+        moved = true;
+      }
+      if (moved) {
+        updateGraphicsFocus(controls);
+        menuNavCd = 0.2;
+      }
+    }
+    if (btnA && !gamepadState.prevJump && graphicsFocusIndex === 2) gfxBack.click();
+    gamepadState.prevGraphicsBack = btnB;
+    gamepadState.prevJump = btnA;
+    return;
+  }
+  if (overlay.style.display !== 'none') {
+    gamepadState.jump = false;
+    menuNavCd -= dt;
+    if (!mainMenuFocusReady) {
+      updateMainMenuFocus();
+      mainMenuFocusReady = true;
+    }
+    if (menuNavCd <= 0) {
+      let moved = false;
+      if (gamepadState.moveY < -0.5 || gamepadState.moveX < -0.5) {
+        mainMenuFocusIndex = 0;
+        moved = true;
+      } else if (gamepadState.moveY > 0.5 || gamepadState.moveX > 0.5) {
+        mainMenuFocusIndex = 1;
+        moved = true;
+      }
+      if (moved) {
+        updateMainMenuFocus();
+        menuNavCd = 0.2;
+      }
+    }
+    if (pausePressed) {
+      playbtn.click();
+    } else if (btnA && !gamepadState.prevJump) {
+      [playbtn, gfxbtn][mainMenuFocusIndex].click();
+    }
+    gamepadState.prevJump = btnA;
+    gamepadState.prevMenu = btnX;
     return;
   }
   if (isSelectorOpen) {
@@ -3107,7 +3165,7 @@ function updateHand(dt){
 }
 let started=false,locked=false,lastTap=0,lastW=0,sprintTap=false,bobPhase=0,showDebug=false;
 addEventListener('keydown',e=>{
-  if(e.code==='Space')e.preventDefault();
+  if(e.code==='Space'&&locked)e.preventDefault();
   if(isGraphicsOpen){
     if(e.code==='Escape')toggleGraphicsMenu(false);
     return;
@@ -3362,6 +3420,22 @@ const gfxBack=document.getElementById('gfx-back');
 const RES_MIN=25,RES_MAX=100,RES_STEP=5;
 let resPercent=100;
 let isGraphicsOpen=false,wasLockedBeforeGraphics=false;
+let graphicsFocusIndex=0;
+let mainMenuFocusIndex=0,mainMenuFocusReady=false;
+function updateMainMenuFocus(){
+  const buttons=[playbtn,gfxbtn];
+  buttons.forEach((button,index)=>{
+    button.classList.toggle('gamepad-focused',index===mainMenuFocusIndex);
+  });
+  buttons[mainMenuFocusIndex].focus();
+}
+function updateGraphicsFocus(controls=[rdSlider,resSlider,gfxBack]){
+  controls.forEach((control,index)=>{
+    control.classList.toggle('gamepad-focused',index===graphicsFocusIndex);
+  });
+  controls[graphicsFocusIndex].focus();
+  controls[graphicsFocusIndex].scrollIntoView({block:'nearest'});
+}
 function updateRenderDistanceUI(){
   rdSlider.value=R;
   rdValue.textContent=`${R} chunks · ${R*16} blocos`;
@@ -3393,11 +3467,17 @@ function toggleGraphicsMenu(forceState){
   graphicsMenuEl.classList.toggle('open',isGraphicsOpen);
   if(isGraphicsOpen){
     wasLockedBeforeGraphics=locked;
+    menuNavCd=0;
+    updateGraphicsFocus();
     updateRenderDistanceUI();
     updateResolutionUI();
     releaseLock();
   }else if(started && wasLockedBeforeGraphics){
+    [rdSlider,resSlider,gfxBack].forEach(control=>control.classList.remove('gamepad-focused'));
     requestLock();
+  }else{
+    [rdSlider,resSlider,gfxBack].forEach(control=>control.classList.remove('gamepad-focused'));
+    if(!started)gfxbtn.focus();
   }
 }
 gfxbtn.addEventListener('click',()=>{gfxbtn.blur();toggleGraphicsMenu(true);});
