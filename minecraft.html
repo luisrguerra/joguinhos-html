@@ -194,6 +194,7 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<script src="https://luisrguerra.github.io/mc-tex/mc-tex.js"></script>
 <script>
 'use strict';
 (async()=>{
@@ -738,10 +739,37 @@ paintTile(127,(x,y)=>{const d=Math.max(Math.abs(x-7.5),Math.abs(y-7.5));
   let c=noisy(x,y,[104,150,62],8,73);
   if(d<5)c=[c[0]+14,c[1]+16,c[2]+6];
   if(d>6.5)c=dim(c,.72);return c;});
+/* ================= BLOCOS mc-tex ==========================================
+   Texturas procedurais da biblioteca mc-tex (github.com/luisrguerra/mc-tex).
+   Cada bloco recebe um tile único no atlas (352..377). */
+const MCTEX_TILES={};
+function paintMCTexTile(idx,name){
+  const src=(typeof MCTex!=='undefined')?MCTex.get(name):null;
+  if(!src){paintTile(idx,(x,y)=>[128,128,128]);return;}
+  const data=src.getContext('2d').getImageData(0,0,TILE,TILE).data;
+  paintTile(idx,(x,y)=>{
+    const i=(y*TILE+x)*4;
+    return [data[i],data[i+1],data[i+2],data[i+3]];
+  });
+}
+const MCTEX_BLOCKS=[
+  ['jungle_planks',352],['acacia_planks',353],['dark_oak_planks',354],
+  ['crimson_planks',355],['warped_planks',356],['sponge',357],
+  ['bricks',358],['nether_bricks',359],['netherrack',360],['soul_sand',361],
+  ['stone',362],['coal_ore',363],['iron_ore',364],['gold_ore',365],
+  ['diamond_ore',366],['redstone_ore',367],['lapis_ore',368],['emerald_ore',369],
+  ['quartz_ore',370],['coal_block',371],['mud',372],['packed_mud',373],
+  ['ice',374],['obsidian',375],['clay',376],['end_stone',377]
+];
+for(const [name,idx] of MCTEX_BLOCKS){MCTEX_TILES[name]=idx;paintMCTexTile(idx,name);}
 const B={air:0,grass:1,dirt:2,stone:3,cobble:4,planks:5,log:6,leaves:7,sand:8,
          water:9,bedrock:10,coal:11,iron:12,diamond:13,glass:14,brick:15,
          snowgrass:16,sandstone:17,cactus:18,lava:19,ipe_yellow_leaves:20,
-         ipe_pink_leaves:21,ipe_red_leaves:22,ipe_purple_leaves:23,ipe_white_leaves:24,shrub:25,framboesa:26,mirtilo:27,birch_log:28,pine_leaves:29};
+         ipe_pink_leaves:21,ipe_red_leaves:22,ipe_purple_leaves:23,ipe_white_leaves:24,shrub:25,framboesa:26,mirtilo:27,birch_log:28,pine_leaves:29,
+         jungle_planks:30,acacia_planks:31,dark_oak_planks:32,crimson_planks:33,warped_planks:34,
+         sponge:35,nether_bricks:36,netherrack:37,soul_sand:38,gold_ore:39,redstone_ore:40,
+         lapis_ore:41,emerald_ore:42,quartz_ore:43,coal_block:44,mud:45,packed_mud:46,
+         ice:47,obsidian:48,clay:49,end_stone:50};
 
 /* ===================== ITEM: ESPADA DE FERRO =====================
    Sprite 16x16 desenhado pixel a pixel no código (sem baixar da internet),
@@ -1480,11 +1508,11 @@ function renderFrame(){
    O código que desenha ícones e a mão verifica esse formato. */
 const SWORD_ITEM={sword:true,name:'Espada de Ferro'};
 const BLOCKS=[null,
- {name:'Grama',top:GRASS_TOP_TILES,side:GRASS_SIDE_TILES,bottom:DIRT_TILES},{name:'Terra',side:DIRT_TILES},{name:'Pedra',side:STONE_TILES},
+ {name:'Grama',top:GRASS_TOP_TILES,side:GRASS_SIDE_TILES,bottom:DIRT_TILES},{name:'Terra',side:DIRT_TILES},{name:'Pedra',side:MCTEX_TILES.stone},
  {name:'Pedregulho',side:COBBLE_TILES},{name:'Tábuas',side:114},{name:'Tronco',top:116,side:115,bottom:116},
  {name:'Folhas',side:LEAVES_TILES},{name:'Areia',side:SAND_TILES},{name:'Água',side:WATER_TILES},{name:'Rocha-matriz',side:117},
- {name:'Minério de Carvão',side:COAL_ORE_TILES},{name:'Minério de Ferro',side:IRON_ORE_TILES},{name:'Minério de Diamante',side:DIAMOND_ORE_TILES},
- {name:'Vidro',side:121},{name:'Tijolos',side:122},
+ {name:'Minério de Carvão',side:MCTEX_TILES.coal_ore},{name:'Minério de Ferro',side:MCTEX_TILES.iron_ore},{name:'Minério de Diamante',side:MCTEX_TILES.diamond_ore},
+ {name:'Vidro',side:121},{name:'Tijolos',side:MCTEX_TILES.bricks},
  {name:'Grama com Neve',top:SNOW_TOP_TILES,side:SNOW_SIDE_TILES,bottom:DIRT_TILES},{name:'Arenito',side:125},
  {name:'Cacto',top:127,side:126,bottom:127},{name:'Lava',side:LAVA_TILES},
  {name:'Ipê Amarelo',side:IPE_YELLOW_TILES},
@@ -1496,9 +1524,31 @@ const BLOCKS=[null,
    {name:'Framboesa',side:FRAMBOESA_TILES},
    {name:'Mirtilo',side:MIRTILO_TILES},
    {name:'Tronco de Bétula',top:119,side:118,bottom:119},
-   {name:'Folha de Pinheiro',side:PINE_LEAVES_TILES}];
+   {name:'Folha de Pinheiro',side:PINE_LEAVES_TILES},
+   {name:'Tábuas de Selva',side:MCTEX_TILES.jungle_planks},
+   {name:'Tábuas de Acácia',side:MCTEX_TILES.acacia_planks},
+   {name:'Tábuas de Carvalho Escuro',side:MCTEX_TILES.dark_oak_planks},
+   {name:'Tábuas Carmesim',side:MCTEX_TILES.crimson_planks},
+   {name:'Tábuas Distorcidas',side:MCTEX_TILES.warped_planks},
+   {name:'Esponja',side:MCTEX_TILES.sponge},
+   {name:'Tijolos do Nether',side:MCTEX_TILES.nether_bricks},
+   {name:'Netherrack',side:MCTEX_TILES.netherrack},
+   {name:'Areia das Almas',side:MCTEX_TILES.soul_sand},
+   {name:'Minério de Ouro',side:MCTEX_TILES.gold_ore},
+   {name:'Minério de Redstone',side:MCTEX_TILES.redstone_ore},
+   {name:'Minério de Lápis-Lazúli',side:MCTEX_TILES.lapis_ore},
+   {name:'Minério de Esmeralda',side:MCTEX_TILES.emerald_ore},
+   {name:'Minério de Quartzo',side:MCTEX_TILES.quartz_ore},
+   {name:'Bloco de Carvão',side:MCTEX_TILES.coal_block},
+   {name:'Lama',side:MCTEX_TILES.mud},
+   {name:'Lama Compactada',side:MCTEX_TILES.packed_mud},
+   {name:'Gelo',side:MCTEX_TILES.ice},
+   {name:'Obsidiana',side:MCTEX_TILES.obsidian},
+   {name:'Argila',side:MCTEX_TILES.clay},
+   {name:'Pedra do End',side:MCTEX_TILES.end_stone}];
 for(const b of BLOCKS){if(!b)continue;if(b.top===undefined)b.top=b.side;if(b.bottom===undefined)b.bottom=b.side;}
-const HARDNESS=[0,.45,.4,.8,.85,.7,.7,.2,.35,Infinity,Infinity,.95,1.1,1.4,.2,.85,.45,.7,.25,Infinity,.2,.2,.2,.2,.2,.2,.2,.2,.7,.2];
+const HARDNESS=[0,.45,.4,.8,.85,.7,.7,.2,.35,Infinity,Infinity,.95,1.1,1.4,.2,.85,.45,.7,.25,Infinity,.2,.2,.2,.2,.2,.2,.2,.2,.7,.2,
+  .7,.7,.7,.7,.7,.3,.85,.4,.35,1.2,1.1,1.1,1.4,.9,1.2,.4,.5,.35,2.5,.4,.8];
 const OPAQUE=[],SOLID=[];
 BLOCKS.forEach((b,i)=>{
   OPAQUE[i]=!!b&&i!==B.water&&i!==B.lava&&i!==B.glass;
