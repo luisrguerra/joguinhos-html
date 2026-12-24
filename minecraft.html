@@ -2078,7 +2078,7 @@ function updateGamepad(dt) {
   gamepadState.prevPause = btnPause;
   if (isGraphicsOpen) {
     gamepadState.jump = false;
-    const controls = [rdSlider, resSlider, gfxBack];
+    const controls = [rdSlider, resSlider, shadingToggle, gfxBack];
     menuNavCd -= dt;
     if (btnB && !gamepadState.prevGraphicsBack) {
       toggleGraphicsMenu(false);
@@ -2106,7 +2106,10 @@ function updateGamepad(dt) {
         menuNavCd = 0.2;
       }
     }
-    if (btnA && !gamepadState.prevJump && graphicsFocusIndex === 2) gfxBack.click();
+    if (btnA && !gamepadState.prevJump) {
+      if (graphicsFocusIndex === 2) shadingToggle.click();
+      else if (graphicsFocusIndex === 3) gfxBack.click();
+    }
     gamepadState.prevGraphicsBack = btnB;
     gamepadState.prevJump = btnA;
     return;
@@ -3439,7 +3442,7 @@ function updateMainMenuFocus(){
   });
   buttons[mainMenuFocusIndex].focus();
 }
-function updateGraphicsFocus(controls=[rdSlider,resSlider,gfxBack]){
+function updateGraphicsFocus(controls=[rdSlider,resSlider,shadingToggle,gfxBack]){
   controls.forEach((control,index)=>{
     control.classList.toggle('gamepad-focused',index===graphicsFocusIndex);
   });
@@ -3496,10 +3499,10 @@ function toggleGraphicsMenu(forceState){
     updateResolutionUI();
     releaseLock();
   }else if(started && wasLockedBeforeGraphics){
-    [rdSlider,resSlider,gfxBack].forEach(control=>control.classList.remove('gamepad-focused'));
+    [rdSlider,resSlider,shadingToggle,gfxBack].forEach(control=>control.classList.remove('gamepad-focused'));
     requestLock();
   }else{
-    [rdSlider,resSlider,gfxBack].forEach(control=>control.classList.remove('gamepad-focused'));
+    [rdSlider,resSlider,shadingToggle,gfxBack].forEach(control=>control.classList.remove('gamepad-focused'));
     if(!started)gfxbtn.focus();
   }
 }
@@ -3511,8 +3514,8 @@ graphicsMenuEl.addEventListener('click',e=>{
 updateRenderDistanceUI();
 updateResolutionUI();
 const splashEl=document.getElementById('splash');
-const SPLASHES=['100% arquivo único!','Cave fundo!','Biomas!','Veios de minério!',
-  'Árvores de verdade!','Feito de ruído!','Também voa! (2× espaço)','Cuidado com o anoitecer!'];
+const SPLASHES=['Vibe Code','HTML','Javascript','Jogue no celular!',
+  'Jogue com seu controle!','Blocos pequenos!','Tente voar!','Aumente ou reduza os Gráficos'];
 splashEl.textContent=SPLASHES[(Math.random()*SPLASHES.length)|0];
 {
   const c=document.createElement('canvas');c.width=c.height=16;
