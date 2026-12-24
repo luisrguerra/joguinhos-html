@@ -3438,6 +3438,24 @@ const resValue=document.getElementById('res-value');
 const shadingToggle=document.getElementById('shading-toggle');
 const gfxBack=document.getElementById('gfx-back');
 const RES_MIN=25,RES_MAX=100,RES_STEP=5;
+const GFX_STORAGE_KEY='minecraft-gfx-settings';
+function loadGfxSettings(){
+  try{
+    const raw=localStorage.getItem(GFX_STORAGE_KEY);
+    if(!raw)return null;
+    const data=JSON.parse(raw);
+    return data&&typeof data==='object'?data:null;
+  }catch(e){return null;}
+}
+function saveGfxSettings(){
+  try{
+    localStorage.setItem(GFX_STORAGE_KEY,JSON.stringify({
+      renderDistance:R,
+      resolution:resPercent,
+      shading:blockShading
+    }));
+  }catch(e){}
+}
 let resPercent=100;
 let isGraphicsOpen=false,wasLockedBeforeGraphics=false;
 let graphicsFocusIndex=0;
@@ -3463,6 +3481,7 @@ function updateRenderDistanceUI(){
 function setRenderDistance(v){
   R=clamp(Math.round(v),RD_MIN,RD_MAX);
   updateRenderDistanceUI();
+  saveGfxSettings();
 }
 rdSlider.min=RD_MIN;rdSlider.max=RD_MAX;
 rdSlider.addEventListener('input',()=>setRenderDistance(+rdSlider.value));
@@ -3479,6 +3498,7 @@ function setResolution(v){
   resScale=resPercent/100;
   resizeGPU();
   updateResolutionUI();
+  saveGfxSettings();
 }
 function setBlockShading(mode){
   if(mode===blockShading)return;
@@ -3489,6 +3509,7 @@ function setBlockShading(mode){
     if(ch.mesh){destroyMesh(ch.mesh);ch.mesh=null;}
     ch.built=false;
   }
+  saveGfxSettings();
 }
 resSlider.min=RES_MIN;resSlider.max=RES_MAX;resSlider.step=RES_STEP;
 resSlider.addEventListener('input',()=>setResolution(+resSlider.value));
@@ -3518,6 +3539,12 @@ gfxBack.addEventListener('click',()=>{gfxBack.blur();toggleGraphicsMenu(false);}
 graphicsMenuEl.addEventListener('click',e=>{
   if(e.target===graphicsMenuEl)toggleGraphicsMenu(false);
 });
+const savedGfx=loadGfxSettings();
+if(savedGfx){
+  if(Number.isFinite(+savedGfx.renderDistance))setRenderDistance(+savedGfx.renderDistance);
+  if(Number.isFinite(+savedGfx.resolution))setResolution(+savedGfx.resolution);
+  if(savedGfx.shading==='basic'||savedGfx.shading==='normal')setBlockShading(savedGfx.shading);
+}
 updateRenderDistanceUI();
 updateResolutionUI();
 const splashEl=document.getElementById('splash');
