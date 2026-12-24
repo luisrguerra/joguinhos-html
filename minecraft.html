@@ -933,7 +933,7 @@ struct VSIn {
 };
 struct VSOut {
   @builtin(position) clip: vec4f,
-  @location(0) uv: vec2f,
+  @location(0) @interpolate(perspective, centroid) uv: vec2f,
   @location(1) color: vec3f,
   @location(2) fogDepth: f32,
   @location(3) worldPos: vec3f,
@@ -951,23 +951,64 @@ struct VSOut {
 @fragment fn fs(in: VSOut) -> @location(0) vec4f {
   var uv = in.uv;
   var lod = 0.0;
+  var t = vec4f(0.0);
   if (obj.params.z > 0.5) {
     let size = global.atlasSize.xy;
     let cell = floor(uv * size / 16.0);
     let lo = cell * 16.0 / size;
     let hi = (cell + 1.0) * 16.0 / size;
-    /* LOD derivado da posição no MUNDO (contínua entre blocos), e não do uv
-       do atlas (que salta de um tile para outro nas bordas dos blocos).
-       O salto no uv fazia dpdx/dpdy explodir em cada borda, forçando lod 4
-       e criando faixas planas/moiré nas junções em longa distância. */
     let wdx = dpdx(in.worldPos);
     let wdy = dpdy(in.worldPos);
-    let texelsPerPixel = 15.3 * max(length(wdx), length(wdy));
-    lod = clamp(log2(max(texelsPerPixel, 1.0)), 0.0, 4.0);
-    let margin = min(0.5 * exp2(lod) / size, 8.0 / size);
-    uv = clamp(uv, lo + margin, hi - margin);
+    /* Derivadas no espaço da textura a partir da posição no MUNDO.
+       O uv do atlas salta entre tiles nas bordas dos blocos, então dpdx(uv)
+       explodiria ali; usamos a normal da face (produto vetorial das derivadas
+       do mundo) para mapear as derivadas do mundo nos eixos u/v do tile. */
+    let n = cross(wdx, wdy);
+    let an = abs(n);
+    var udx: vec2f;
+    var udy: vec2f;
+    if (an.y >= an.x && an.y >= an.z) {
+      udx = vec2f(wdx.x, wdx.z) * 15.3;
+      udy = vec2f(wdy.x, wdy.z) * 15.3;
+    } else if (an.x >= an.z) {
+      udx = vec2f(wdx.z, wdx.y) * 15.3;
+      udy = vec2f(wdy.z, wdy.y) * 15.3;
+    } else {
+      udx = vec2f(wdx.x, wdx.y) * 15.3;
+      udy = vec2f(wdy.x, wdy.y) * 15.3;
+    }
+    let lenX = length(udx);
+    let lenY = length(udy);
+    let major = select(udy, udx, lenX >= lenY);
+    let minor = select(udx, udy, lenX >= lenY);
+    let minorLen = max(length(minor), 1.0);
+    let majorLen = length(major);
+    let maxAniso = 8.0;
+    let aniso = clamp(majorLen / minorLen, 1.0, maxAniso);
+    /* LOD pelo eixo MENOR (o menos minificado) e amostras extras ao longo do
+       eixo MAIOR: é isso que preserva o detalhe horizontal no chão em ângulo
+       rasante sem deixar o tile colapsar para uma cor plana (o que gerava as
+       faixas radiais no horizonte). Se a anisotropia passar do limite de
+       amostras, sobe o LOD para não subamostrar o eixo maior. */
+    lod = clamp(max(log2(minorLen), log2(max(majorLen / maxAniso, 1.0))), 0.0, 4.0);
+    let margin = 0.5 * exp2(ceil(lod)) / size;
+    let tileSize = vec2f(16.0) / size;
+    let N = i32(ceil(aniso));
+    let stepUv = major / size / f32(N);
+    var acc = vec3f(0.0);
+    var accA = 0.0;
+    for (var i = 0; i < N; i++) {
+      let off = (f32(i) + 0.5 - 0.5 * f32(N)) * stepUv;
+      let wrapped = lo + fract((uv + off - lo) / tileSize) * tileSize;
+      let suv = clamp(wrapped, lo + margin, hi - margin);
+      let s = textureSampleLevel(tex, samp, suv, lod);
+      acc += s.rgb * s.a;
+      accA += s.a;
+    }
+    t = vec4f(acc / max(accA, 1e-4), accA / f32(N));
+  } else {
+    t = textureSampleLevel(tex, samp, uv, lod);
   }
-  let t = textureSampleLevel(tex, samp, uv, lod);
   var col = t.rgb * in.color * obj.tint.rgb;
   let alpha = t.a * obj.tint.a;
   if (alpha < obj.params.x) { discard; }
