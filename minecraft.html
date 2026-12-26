@@ -12,6 +12,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 body{font-family:'VT323',monospace;color:#fff;-webkit-user-select:none;user-select:none}
+input{user-select:text;-webkit-user-select:text}
 canvas{display:block;image-rendering:auto}
 #waterfx{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(13,58,142,.34);opacity:0;transition:opacity .25s;pointer-events:none;z-index:5}
 #crosshair{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none;mix-blend-mode:difference;z-index:6;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
@@ -117,9 +118,25 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
 .gfx-hint{font-size:18px;color:#4a4a4a;margin-bottom:18px;line-height:1.2}
 .gfx-back{min-width:200px;padding:12px 30px;font-size:13px}
 #rd-slider.gamepad-focused,#res-slider.gamepad-focused,#shading-toggle.gamepad-focused,.gfx-back.gamepad-focused{outline:3px solid #fff;outline-offset:3px}
+#worldsmenu{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.76);padding:12px}
+#worldsmenu.open{display:flex}
+.worlds-box{width:min(620px,96vw);max-height:94vh;display:flex;flex-direction:column;gap:12px}
+.worlds-create{display:flex;gap:8px}
+.worlds-create input,.world-row input{min-width:0;padding:8px;font:inherit;font-size:20px;border:2px solid #373737;background:#fff;color:#222}
+.worlds-create input{flex:1}
+.worlds-create button{width:auto;padding:8px 16px}
+.worlds-list{display:flex;flex-direction:column;gap:8px;min-height:0;max-height:55vh;overflow-y:auto;overscroll-behavior:contain}
+.world-row{display:flex;align-items:center;gap:8px;padding:8px;background:#aaa;border:2px solid #373737;font-size:20px}
+.world-row span,.world-row input{flex:1;overflow-wrap:anywhere}
+.world-row .gfx-toggle{width:auto;flex:0 0 auto;padding:6px 10px}
+#worlds-error{color:#8b1111;font-size:20px;min-height:1em}
+#pause-world-name{font-size:22px;overflow-wrap:anywhere}
+#save-error{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:80;display:none;max-width:92vw;padding:10px 14px;background:#6d1717;color:#fff;border:2px solid #fff;font-size:20px;text-align:center}
+@media(max-width:560px){.world-row{flex-wrap:wrap}.world-row span,.world-row input{flex-basis:100%}.world-row .gfx-toggle{flex:1}}
 </style>
 </head>
 <body>
+<div id="save-error" role="alert"></div>
 <div id="waterfx"></div>
 <div id="crosshair"></div>
 <div id="minering"></div>
@@ -146,7 +163,7 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
   <div class="menu">
     <div class="logo-wrap"><h1 class="logo">WEBCRAFT</h1><span class="splash" id="splash"></span></div>
     <p class="subtitle" id="subtitle">Jogo inspirado no Minecraft</p>
-    <button class="btn" id="playbtn">JOGAR</button>
+    <button class="btn" id="playbtn">MUNDOS</button>
     <button class="btn" id="gfxbtn">GRÁFICOS</button>
     <div class="controls" id="desktopcontrols">
       <div><kbd>W A S D</kbd> / <kbd>LS</kbd> mover</div><div><kbd>Mouse</kbd> / <kbd>RS</kbd> olhar</div>
@@ -163,6 +180,27 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
       <div><i class="mdi mdi-bag-personal"></i> inventário · <i class="mdi mdi-pause"></i> pausar</div><div><i class="mdi mdi-run"></i> 2× joystick p/ frente = correr</div>
     </div>
     <p class="foot" id="footnote">Api Gráfica: WebGL 1 · Controles touch em dispositivos móveis + Controle gamepad no PC</p>
+  </div>
+</div>
+<div id="worldsmenu">
+  <div class="gfx-box worlds-box">
+    <div class="gfx-title">MUNDOS</div>
+    <form class="worlds-create" id="world-create-form">
+      <input id="world-name-input" maxlength="32" placeholder="Nome do mundo" aria-label="Nome do mundo">
+      <button class="gfx-toggle" type="submit">Criar</button>
+    </form>
+    <div id="worlds-error" role="alert"></div>
+    <div class="worlds-list" id="worlds-list"></div>
+    <button class="btn gfx-back" id="worlds-back">VOLTAR</button>
+  </div>
+</div>
+<div id="pausemenu" style="display:none;position:fixed;inset:0;z-index:24;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:12px">
+  <div class="gfx-box" style="width:min(460px,94vw)">
+    <div class="gfx-title">PAUSADO</div>
+    <div id="pause-world-name"></div>
+    <button class="gfx-toggle" id="pause-rename">Renomear</button>
+    <button class="gfx-toggle" id="pause-save-quit">Salvar e sair</button>
+    <button class="btn gfx-back" id="pause-resume">CONTINUAR</button>
   </div>
 </div>
 <div id="graphicsmenu">
@@ -218,7 +256,57 @@ const EYE_H=1.62;                // altura dos olhos
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;const lerp=(a,b,t)=>a+(b-a)*t;
 const smoothstep=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const lerp3=(A,B,t)=>[lerp(A[0],B[0],t),lerp(A[1],B[1],t),lerp(A[2],B[2],t)];
-const SEED = Math.floor(Math.random() * 0xFFFFFF);
+let SEED = Math.floor(Math.random() * 0xFFFFFF);
+let currentWorld = null;
+const saveErrorEl = document.getElementById('save-error') || {textContent:'',style:{display:'none'}};
+function showSaveError(message='Não foi possível acessar os mundos salvos.') {
+  saveErrorEl.textContent=message;
+  saveErrorEl.style.display='block';
+  clearTimeout(showSaveError.timer);
+  showSaveError.timer=setTimeout(()=>{saveErrorEl.style.display='none';},5000);
+}
+const dbPromise = new Promise((resolve, reject) => {
+  if (!('indexedDB' in window)) { reject(new Error('IndexedDB indisponível')); return; }
+  const req = indexedDB.open('webcraft', 1);
+  req.onupgradeneeded = () => {
+    const db = req.result;
+    if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
+    if (!db.objectStoreNames.contains('data')) db.createObjectStore('data', { keyPath: 'id' });
+  };
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+async function tx(stores, mode, fn) {
+  const db = await dbPromise;
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(stores, mode);
+    let req;
+    try{req=fn(t);}catch(e){t.abort();reject(e);return;}
+    t.oncomplete = () => resolve(req && req.result);
+    t.onerror = t.onabort = () => reject(t.error || new Error('Transação IndexedDB cancelada'));
+  });
+}
+const listWorlds = () => tx(['meta'], 'readonly', t => t.objectStore('meta').getAll());
+const deleteWorld = id => tx(['meta', 'data'], 'readwrite', t => {
+  t.objectStore('meta').delete(id);
+  t.objectStore('data').delete(id);
+});
+const cleanName = s => String(s || '').trim().slice(0, 32) || 'Novo mundo';
+async function createWorld(name) {
+  const meta = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    name: cleanName(name),
+    seed: Math.floor(Math.random() * 0xFFFFFF),
+    updatedAt: Date.now()
+  };
+  await tx(['meta'], 'readwrite', t => t.objectStore('meta').put(meta));
+  return meta;
+}
+async function renameWorld(meta, newName) {
+  meta.name = cleanName(newName);
+  if (currentWorld && currentWorld.id === meta.id) currentWorld.name = meta.name;
+  await tx(['meta'], 'readwrite', t => t.objectStore('meta').put(meta));
+}
 function hash2(x,z){let h=Math.imul(x^SEED,374761393)+Math.imul(z^SEED,668265263);
   h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296;}
 function hash3(x,y,z){let h=Math.imul(x^SEED,374761393)^Math.imul(y^SEED,2246822519)^Math.imul(z^SEED,668265263);
@@ -2188,6 +2276,39 @@ function updateGamepad(dt) {
     gamepadState.prevJump = btnA;
     return;
   }
+  if (isWorldsOpen) {
+    gamepadState.jump = false;
+    const controls = [worldNameInput, worldCreateForm.querySelector('button'), ...worldsListEl.querySelectorAll('button'), worldsBack];
+    menuNavCd -= dt;
+    if (menuNavCd <= 0) {
+      let moved = false;
+      if (gamepadState.moveY < -0.5 || gamepadState.moveX < -0.5) { worldMenuFocusIndex = (worldMenuFocusIndex + controls.length - 1) % controls.length; moved = true; }
+      else if (gamepadState.moveY > 0.5 || gamepadState.moveX > 0.5) { worldMenuFocusIndex = (worldMenuFocusIndex + 1) % controls.length; moved = true; }
+      if (moved) { controls[worldMenuFocusIndex].focus(); controls[worldMenuFocusIndex].scrollIntoView({block:'nearest'}); menuNavCd = 0.2; }
+    }
+    if (btnA && !gamepadState.prevJump) controls[worldMenuFocusIndex].click();
+    if (btnB && !gamepadState.prevGraphicsBack) worldsBack.click();
+    gamepadState.prevGraphicsBack = btnB;
+    gamepadState.prevJump = btnA;
+    gamepadState.prevMenu = btnX;
+    return;
+  }
+  if (pauseMenuEl.style.display !== 'none') {
+    gamepadState.jump = false;
+    const controls=[pauseRenameBtn,pauseSaveQuitBtn,pauseResumeBtn];
+    menuNavCd-=dt;
+    if(menuNavCd<=0){
+      let moved=false;
+      if(gamepadState.moveY<-.5){pauseFocusIndex=(pauseFocusIndex+controls.length-1)%controls.length;moved=true;}
+      else if(gamepadState.moveY>.5){pauseFocusIndex=(pauseFocusIndex+1)%controls.length;moved=true;}
+      if(moved){controls[pauseFocusIndex].focus();menuNavCd=.2;}
+    }
+    if(btnA&&!gamepadState.prevJump)controls[pauseFocusIndex].click();
+    if(btnB&&!gamepadState.prevGraphicsBack)requestLock();
+    gamepadState.prevGraphicsBack=btnB;
+    gamepadState.prevJump=btnA;
+    return;
+  }
   if (overlay.style.display !== 'none') {
     gamepadState.jump = false;
     menuNavCd -= dt;
@@ -3497,6 +3618,94 @@ const overlay=document.getElementById('overlay');
 const subtitle=document.getElementById('subtitle');
 const playbtn=document.getElementById('playbtn');
 const gfxbtn=document.getElementById('gfxbtn');
+const worldsMenuEl=document.getElementById('worldsmenu');
+const worldsListEl=document.getElementById('worlds-list');
+const worldsErrorEl=document.getElementById('worlds-error');
+const worldNameInput=document.getElementById('world-name-input');
+const worldCreateForm=document.getElementById('world-create-form');
+const pauseMenuEl=document.getElementById('pausemenu');
+const pauseWorldNameEl=document.getElementById('pause-world-name');
+const worldsBack=document.getElementById('worlds-back');
+const pauseRenameBtn=document.getElementById('pause-rename');
+const pauseSaveQuitBtn=document.getElementById('pause-save-quit');
+const pauseResumeBtn=document.getElementById('pause-resume');
+let isWorldsOpen=false,worldMenuFocusIndex=0,pauseFocusIndex=0;
+function showWorldsMenu(){
+  isWorldsOpen=true;
+  worldsMenuEl.classList.add('open');
+  worldsErrorEl.textContent='';
+  refreshWorldList();
+  worldNameInput.focus();
+}
+function showPlayMenu(){
+  isWorldsOpen=false;
+  worldsMenuEl.classList.remove('open');
+  pauseMenuEl.style.display='none';
+  playbtn.textContent='JOGAR';
+  subtitle.textContent='Jogo inspirado no Minecraft';
+  splashEl.style.display='';
+  overlay.style.display='flex';
+  mainMenuFocusReady=false;
+  mainMenuFocusIndex=0;
+  updateMainMenuFocus();
+}
+async function refreshWorldList(){
+  worldsListEl.replaceChildren();
+  try{
+    const worlds=(await listWorlds()).sort((a,b)=>b.updatedAt-a.updatedAt);
+    for(const meta of worlds)worldsListEl.appendChild(worldRow(meta,refreshWorldList));
+    if(!worlds.length){const empty=document.createElement('div');empty.className='gfx-hint';empty.textContent='Ainda não há mundos. Crie um para começar.';worldsListEl.appendChild(empty);}
+    worldsErrorEl.textContent='';
+  }catch(e){worldsErrorEl.textContent='Não foi possível acessar os mundos salvos.';}
+}
+function worldRow(meta,onChange){
+  const row=document.createElement('div');row.className='world-row';
+  const name=document.createElement('span');name.textContent=meta.name;
+  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.className='gfx-toggle';b.textContent=label;b.onclick=action;return b;};
+  const startRename=()=>{
+    const input=document.createElement('input');input.value=meta.name;input.maxLength=32;input.setAttribute('aria-label','Nome do mundo');
+    input.onkeydown=async e=>{
+      e.stopPropagation();
+      if(e.key==='Enter'){e.preventDefault();try{await renameWorld(meta,input.value);onChange();}catch(err){worldsErrorEl.textContent='Não foi possível renomear o mundo.';}}
+      if(e.key==='Escape')onChange();
+    };
+    name.replaceWith(input);input.focus();input.select();
+  };
+  row.append(name,
+    button('Abrir',async()=>{try{await loadWorld(meta);showPlayMenu();}catch(e){worldsErrorEl.textContent='Não foi possível abrir o mundo salvo.';}}),
+    button('Renomear',startRename),
+    button('Excluir',async()=>{if(!confirm(`Excluir o mundo “${meta.name}”?`))return;try{await deleteWorld(meta.id);onChange();}catch(e){worldsErrorEl.textContent='Não foi possível excluir o mundo.';}})
+  );
+  return row;
+}
+worldNameInput.addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='Escape'){e.preventDefault();worldsBack.click();}
+});
+worldCreateForm.addEventListener('submit',async e=>{
+  e.preventDefault();
+  try{await createWorld(worldNameInput.value);worldNameInput.value='';await refreshWorldList();}
+  catch(err){worldsErrorEl.textContent='Não foi possível criar o mundo. Verifique o armazenamento do navegador.';}
+});
+worldsBack.addEventListener('click',()=>{isWorldsOpen=false;worldsMenuEl.classList.remove('open');});
+playbtn.addEventListener('click',()=>{
+  if(!currentWorld){showWorldsMenu();return;}
+  initAudio();playbtn.blur();
+  if(isMobile && document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(()=>{});}
+  requestLock();
+});
+pauseResumeBtn.addEventListener('click',()=>requestLock());
+pauseSaveQuitBtn.addEventListener('click',saveAndQuit);
+pauseRenameBtn.addEventListener('click',()=>{
+  if(!currentWorld)return;
+  const input=document.createElement('input');input.value=currentWorld.name;input.maxLength=32;input.setAttribute('aria-label','Nome do mundo');
+  const finish=async save=>{
+    if(save){try{await renameWorld(currentWorld,input.value);pauseWorldNameEl.textContent=currentWorld.name;}catch(e){alert('Não foi possível renomear o mundo.');}}
+    else pauseWorldNameEl.textContent=currentWorld.name;
+  };
+  input.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();finish(true);}if(e.key==='Escape')finish(false);};
+  pauseWorldNameEl.replaceChildren(input);input.focus();input.select();
+});
 const graphicsMenuEl=document.getElementById('graphicsmenu');
 const rdSlider=document.getElementById('rd-slider');
 const rdValue=document.getElementById('rd-value');
@@ -3628,16 +3837,26 @@ splashEl.textContent=SPLASHES[(Math.random()*SPLASHES.length)|0];
    existe ou não faz sentido com toque) o estado é controlado manualmente. */
 function onLockChange(newLocked){
   locked=newLocked;
-  if(!isSelectorOpen && !isGraphicsOpen) overlay.style.display=locked?'none':'flex';
-  if(locked)started=true;
-  else{
+  if(locked){
+    started=true;
+    pauseMenuEl.style.display='none';
+    if(!isSelectorOpen && !isGraphicsOpen)overlay.style.display='none';
+  }else{
     for(const k in keys)keys[k]=false;
     mouseL=mouseR=false;sprintTap=false;
     if(started && !isSelectorOpen && !isGraphicsOpen){
-      subtitle.textContent='jogo pausado — o mundo congelou no tempo';
-      playbtn.textContent='CONTINUAR';
-      splashEl.style.display='none';
+      if(currentWorld){
+        pauseWorldNameEl.textContent=currentWorld.name;
+        pauseMenuEl.style.display='flex';
+        overlay.style.display='none';
+      }else{
+        subtitle.textContent='jogo pausado — o mundo congelou no tempo';
+        playbtn.textContent='CONTINUAR';
+        splashEl.style.display='none';
+        overlay.style.display='flex';
+      }
     }
+    if(currentWorld)autoSave();
   }
   if(isMobile){
     touchcontrolsEl.classList.toggle('visible',locked);
@@ -3658,13 +3877,6 @@ function releaseLock(){
   if(isMobile){onLockChange(false);return;}
   document.exitPointerLock();
 }
-playbtn.addEventListener('click',()=>{
-  initAudio();playbtn.blur();
-  if(isMobile && document.documentElement.requestFullscreen){
-    document.documentElement.requestFullscreen().catch(()=>{});
-  }
-  requestLock();
-});
 document.addEventListener('pointerlockchange',()=>{
   if(isMobile)return; // no celular o estado é gerido manualmente por requestLock/releaseLock
   onLockChange(document.pointerLockElement===renderer.domElement);
@@ -3737,6 +3949,69 @@ function surfaceBlockOf(bio){
   if(bio===BIO.TAIGA||bio===BIO.SNOWPEAK)return B.snowgrass;
   return B.grass;
 }
+async function saveWorld(){
+  if(!currentWorld)return;
+  currentWorld.updatedAt=Date.now();
+  const data={
+    id:currentWorld.id,
+    edits:editsByChunk,
+    micro:[...microBlocks.values()].map(({id,size,mx,my,mz})=>({id,size,mx,my,mz})),
+    player:{x:player.pos.x,y:player.pos.y,z:player.pos.z,fly:player.fly},
+    spawn:{x:spawnPos.x,y:spawnPos.y,z:spawnPos.z},
+    spawnPending,
+    cam:{yaw:cam.yaw,pitch:cam.pitch},
+    tod,sel,placeScale,
+    hotbar:hotbarItems.map(i=>(i&&i.sword)?'sword':i)
+  };
+  await tx(['meta','data'],'readwrite',t=>{
+    t.objectStore('meta').put(currentWorld);
+    t.objectStore('data').put(data);
+  });
+}
+const autoSave=()=>saveWorld().catch(e=>{console.warn('Falha ao salvar:',e);showSaveError('Falha ao salvar o mundo. Verifique o espaço disponível no navegador.');});
+async function saveAndQuit(){
+  try{await saveWorld();location.reload();}
+  catch(e){showSaveError('Não foi possível salvar o mundo. O jogo não foi fechado.');}
+}
+async function loadWorld(meta){
+  const data=await tx(['data'],'readonly',t=>t.objectStore('data').get(meta.id));
+  SEED=meta.seed;
+  if(data){
+    for(const [k,v] of data.edits||[])editsByChunk.set(k,v);
+    for(const m of data.micro||[]){
+      const key=`${m.mx},${m.my},${m.mz}`;
+      const {mesh}=makeMicroMesh(m.id,m.mx,m.my,m.mz,m.size);
+      microBlocks.set(key,{...m,mesh});
+      for(let x=m.mx;x<m.mx+m.size;x++)for(let y=m.my;y<m.my+m.size;y++)for(let z=m.mz;z<m.mz+m.size;z++)microOccupied.set(`${x},${y},${z}`,key);
+    }
+    player.pos.set(data.player.x,data.player.y,data.player.z);
+    player.vel.set(0,0,0);
+    player.fly=data.player.fly;
+    spawnPos.set(data.spawn.x,data.spawn.y,data.spawn.z);
+    spawnPending=!!data.spawnPending;
+    cam.yaw=data.cam.yaw;cam.pitch=data.cam.pitch;
+    tod=data.tod;
+    placeScale=data.placeScale;
+    (data.hotbar||[]).forEach((v,i)=>{if(i>=hotbarItems.length)return;hotbarItems[i]=v==='sword'?SWORD_ITEM:v;drawIcon(slotCanvases[i],hotbarItems[i]);});
+    selectSlot(clamp(data.sel||0,0,hotbarItems.length-1));
+    tbSize.textContent=['1×','½','¼'][placeScale];
+    updateHandItem();
+  }else{
+    findSpawn();
+    respawn();
+    spawnPending=true;
+    updateHandItem();
+  }
+  const pcx=Math.floor(player.pos.x/16),pcz=Math.floor(player.pos.z/16);
+  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+    const ch=makeChunk(pcx+dx,pcz+dz);
+    ch.data=generateChunkData(ch.cx,ch.cz);
+    chunks.set(cKey(ch.cx,ch.cz),ch);
+  }
+  currentWorld={...meta};
+}
+setInterval(()=>{if(locked)autoSave();},30000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autoSave();});
 function findSpawn(){
   /* Procura um ponto de TERRA FIRME acima do nível do mar cujo bloco de topo
      seja GRAMA ou AREIA — o jogador só deve nascer sobre esses dois blocos.
@@ -3823,8 +4098,6 @@ function loop(){
   renderFrame();
   if(frame%15===0)updateDebug();
 }
-findSpawn();
-respawn();
 updateHandItem();
 loop();
 })();
