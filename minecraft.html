@@ -130,9 +130,22 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
 .world-row span,.world-row input{flex:1;overflow-wrap:anywhere}
 .world-row .gfx-toggle{width:auto;flex:0 0 auto;padding:6px 10px}
 #worlds-error{color:#8b1111;font-size:20px;min-height:1em}
-#pause-world-name{font-size:22px;overflow-wrap:anywhere}
+#pausemenu{background:rgba(0,0,0,.68)!important;backdrop-filter:blur(3px)}
+.pause-box{width:min(440px,94vw);padding:22px 24px 24px;background:#c6c6c6;border:3px solid #373737;box-shadow:inset 3px 3px 0 #fff,inset -3px -3px 0 #555,0 12px 36px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:center;color:#373737}
+.pause-title{font-size:15px;margin:0 0 2px;color:#373737;text-shadow:1px 1px 0 #fff}
+.pause-world-card{padding:9px 12px 10px;background:#aaa;border:2px solid #373737;box-shadow:inset 2px 2px 0 #d6d6d6,inset -2px -2px 0 #888}
+.pause-world-label{display:block;margin-bottom:4px;font-family:'Press Start 2P',monospace;font-size:8px;letter-spacing:.08em;color:#4a4a4a}
+#pause-world-name{font-size:25px;line-height:1.05;overflow-wrap:anywhere;color:#222;text-shadow:1px 1px 0 #eee}
+#pause-world-name input{width:100%;padding:2px 6px;font:inherit;font-size:22px;color:#222;border:2px solid #373737}
+.pause-action{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 14px;font:inherit;font-size:22px;color:#2b2b2b;background:#eee;border:2px solid #373737;box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #aaa;cursor:pointer;text-shadow:1px 1px 0 #fff;transition:background .12s,transform .12s}
+.pause-action .mdi{font-size:20px;line-height:1;color:#373737}
+.pause-action:hover,.pause-action:focus-visible,.pause-action.gamepad-focused{background:#d6d6d6;outline:2px solid #fff;outline-offset:2px}
+.pause-action:active{transform:translateY(1px)}
+.pause-resume{width:100%;min-width:0;margin-top:2px;padding:13px 18px;background:#6c6c6c;border-color:#000;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.55);box-shadow:inset 2px 2px 0 rgba(255,255,255,.42),inset -2px -2px 0 rgba(0,0,0,.4)}
+.pause-resume:hover,.pause-resume:focus-visible,.pause-resume.gamepad-focused{background:#7688b6;outline:2px solid #fff;outline-offset:2px}
+.pause-resume .mdi{color:#fff}
 #save-error{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:80;display:none;max-width:92vw;padding:10px 14px;background:#6d1717;color:#fff;border:2px solid #fff;font-size:20px;text-align:center}
-@media(max-width:560px){.world-row{flex-wrap:wrap}.world-row span,.world-row input{flex-basis:100%}.world-row .gfx-toggle{flex:1}}
+@media(max-width:560px){.world-row{flex-wrap:wrap}.world-row span,.world-row input{flex-basis:100%}.world-row .gfx-toggle{flex:1}.pause-box{padding:18px 16px 20px}.pause-title{font-size:13px}}
 </style>
 </head>
 <body>
@@ -194,13 +207,16 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
     <button class="btn gfx-back" id="worlds-back">VOLTAR</button>
   </div>
 </div>
-<div id="pausemenu" style="display:none;position:fixed;inset:0;z-index:24;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:12px">
-  <div class="gfx-box" style="width:min(460px,94vw)">
-    <div class="gfx-title">PAUSADO</div>
-    <div id="pause-world-name"></div>
-    <button class="gfx-toggle" id="pause-rename">Renomear</button>
-    <button class="gfx-toggle" id="pause-save-quit">Salvar e sair</button>
-    <button class="btn gfx-back" id="pause-resume">CONTINUAR</button>
+<div id="pausemenu" style="display:none;position:fixed;inset:0;z-index:24;align-items:center;justify-content:center;padding:12px">
+  <div class="pause-box">
+    <div class="gfx-title pause-title">JOGO PAUSADO</div>
+    <div class="pause-world-card">
+      <span class="pause-world-label">MUNDO ATUAL</span>
+      <div id="pause-world-name"></div>
+    </div>
+    <button class="pause-action" id="pause-rename"><i class="mdi mdi-pencil-outline" aria-hidden="true"></i><span>Renomear mundo</span></button>
+    <button class="pause-action" id="pause-save-quit"><i class="mdi mdi-content-save-outline" aria-hidden="true"></i><span>Salvar e sair</span></button>
+    <button class="btn gfx-back pause-action pause-resume" id="pause-resume"><i class="mdi mdi-play" aria-hidden="true"></i><span>CONTINUAR</span></button>
   </div>
 </div>
 <div id="graphicsmenu">
