@@ -34,7 +34,7 @@ canvas{display:block;image-rendering:auto}
 .selector-slot:hover, .selector-slot.focused{background:#9e9e9e; border-color:#fff #373737 #373737 #fff; outline: 3px solid #fff;}
 .selector-slot canvas{width:44px;height:44px;image-rendering:pixelated}
 #overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:10;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;image-rendering:pixelated;background-color:#4a4a4a;background-blend-mode:multiply;background-size:64px 64px}
-.menu{display:flex;flex-direction:column;align-items:center;gap:20px;padding:28px 24px;text-align:center;width:min(100%,820px);flex-shrink:0;margin:auto}
+.menu{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 24px;text-align:center;width:min(100%,820px);flex-shrink:0;margin:auto}
 .logo-wrap{position:relative;padding:4px 16px 8px}
 .logo{margin:0;font-family:'Press Start 2P';font-size:30px;font-size:clamp(30px,6.5vw,58px);color:#ececec;letter-spacing:3px;text-shadow:3px 3px 0 #3a3a3a,6px 6px 0 rgba(0,0,0,.5)}
 .splash{position:absolute;right:-28px;bottom:-12px;font-family:'Press Start 2P';font-size:11px;color:#ff5;text-shadow:2px 2px 0 #3b3b00;transform:rotate(-14deg);animation:sp .8s ease-in-out infinite;white-space:nowrap}
@@ -51,7 +51,7 @@ kbd{font-family:'VT323';font-size:18px;line-height:1;background:#1d1d1d;border:1
 .foot{margin:0;font-size:17px;color:#a8a8a8;text-shadow:1px 1px 0 #000;max-width:720px}
 @media(max-width:720px){
   .controls{grid-template-columns:1fr;gap:5px}
-  .menu{padding:18px;gap:16px}
+  .menu{padding:18px;gap:8px}
   .subtitle{font-size:19px}
   .btn{min-width:min(240px,calc(100vw - 36px));max-width:100%;padding-left:clamp(18px,6vw,46px);padding-right:clamp(18px,6vw,46px)}
   .controls div{min-width:0;flex-wrap:wrap}
@@ -59,7 +59,7 @@ kbd{font-family:'VT323';font-size:18px;line-height:1;background:#1d1d1d;border:1
 }
 #overlay .btn{min-width:min(210px,calc(100vw - 36px));max-width:100%;font-size:11px;padding:11px clamp(18px,4.5vw,34px)}
 @media(max-height:560px) and (orientation:landscape){
-  .menu{gap:12px;padding-top:12px;padding-bottom:12px}
+  .menu{gap:6px;padding-top:12px;padding-bottom:12px}
   .logo{font-size:clamp(28px,6vw,46px)}
   .controls{gap:4px 24px;font-size:18px}
   .foot{font-size:15px}
@@ -119,18 +119,27 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
 .gfx-hint{font-size:18px;color:#4a4a4a;margin-bottom:18px;line-height:1.2}
 .gfx-back{min-width:200px;padding:12px 30px;font-size:13px}
 #rd-slider.gamepad-focused,#res-slider.gamepad-focused,#shading-toggle.gamepad-focused,.gfx-back.gamepad-focused{outline:3px solid #fff;outline-offset:3px}
-#worldsmenu{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.76);padding:12px}
+#worldsmenu{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.76);padding:12px;backdrop-filter:blur(2px)}
 #worldsmenu.open{display:flex}
-.worlds-box{width:min(620px,96vw);max-height:94vh;display:flex;flex-direction:column;gap:12px}
+.worlds-box{position:relative;width:min(620px,96vw);max-height:94vh;display:flex;flex-direction:column;gap:14px;padding:30px 32px 28px;background:#c6c6c6;border:4px solid #373737;box-shadow:inset 4px 4px 0 #fff,inset -4px -4px 0 #555,0 12px 36px rgba(0,0,0,.55);color:#373737}
+.worlds-box::before{content:"";position:absolute;inset:4px;pointer-events:none;border:1px solid rgba(255,255,255,.45)}
+.worlds-box .gfx-title{position:relative;margin:0 0 4px;padding-bottom:14px;border-bottom:2px solid #8b8b8b;color:#373737;text-shadow:2px 2px 0 #fff}
 .worlds-create{display:flex;gap:8px}
-.worlds-create input,.world-row input{min-width:0;padding:8px;font:inherit;font-size:20px;border:2px solid #373737;background:#fff;color:#222}
+.worlds-create input,.world-row input{min-width:0;padding:9px 10px;font:inherit;font-size:20px;border:2px solid #373737;background:#fff;color:#222;box-shadow:inset 2px 2px 0 #aaa}
 .worlds-create input{flex:1}
-.worlds-create button{width:auto;padding:8px 16px}
-.worlds-list{display:flex;flex-direction:column;gap:8px;min-height:0;max-height:55vh;overflow-y:auto;overscroll-behavior:contain}
-.world-row{display:flex;align-items:center;gap:8px;padding:8px;background:#aaa;border:2px solid #373737;font-size:20px}
-.world-row span,.world-row input{flex:1;overflow-wrap:anywhere}
-.world-row .gfx-toggle{width:auto;flex:0 0 auto;padding:6px 10px}
-#worlds-error{color:#8b1111;font-size:20px;min-height:1em}
+.worlds-create input:focus-visible,.world-row input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.worlds-create button{width:auto;padding:8px 16px;white-space:nowrap}
+.worlds-create .gfx-toggle{background:#6c6c6c;border-color:#000;color:#fff;text-shadow:1px 1px 0 #222;box-shadow:inset 2px 2px 0 rgba(255,255,255,.42),inset -2px -2px 0 rgba(0,0,0,.4);font-family:'Press Start 2P',monospace;font-size:10px}
+.worlds-create .gfx-toggle:hover,.worlds-create .gfx-toggle:focus-visible{background:#7688b6;outline:2px solid #fff;outline-offset:2px}
+.worlds-list{display:flex;flex-direction:column;gap:8px;min-height:0;max-height:55vh;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+.world-row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:#aaa;border:2px solid #373737;box-shadow:inset 2px 2px 0 #d6d6d6,inset -2px -2px 0 #888;font-size:20px}
+.world-name,.world-row input{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}
+.world-actions{display:flex;gap:8px;flex:0 0 auto}
+.world-row .gfx-toggle{width:auto;min-width:0;padding:7px 10px;white-space:nowrap;background:#6c6c6c;border-color:#000;color:#fff;text-shadow:1px 1px 0 #222;box-shadow:inset 2px 2px 0 rgba(255,255,255,.42),inset -2px -2px 0 rgba(0,0,0,.4);font-size:17px}
+.world-row .gfx-toggle:hover,.world-row .gfx-toggle:focus-visible{background:#7688b6;outline:2px solid #fff;outline-offset:2px}
+#worlds-error{color:#8b1111;font-size:20px;line-height:1.2}
+.worlds-box .gfx-back{margin-top:2px;background:#6c6c6c;border-color:#000;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.55);box-shadow:inset 2px 2px 0 rgba(255,255,255,.42),inset -2px -2px 0 rgba(0,0,0,.4)}
+.worlds-box .gfx-back:hover,.worlds-box .gfx-back:focus-visible{background:#7688b6;outline:2px solid #fff;outline-offset:2px}
 #pausemenu{background:rgba(0,0,0,.68)!important;backdrop-filter:blur(3px)}
 .pause-box{width:min(440px,94vw);padding:22px 24px 24px;background:#c6c6c6;border:3px solid #373737;box-shadow:inset 3px 3px 0 #fff,inset -3px -3px 0 #555,0 12px 36px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:center;color:#373737}
 .pause-title{font-size:15px;margin:0 0 2px;color:#373737;text-shadow:1px 1px 0 #fff}
@@ -146,7 +155,7 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
 .pause-resume:hover,.pause-resume:focus-visible,.pause-resume.gamepad-focused{background:#7688b6;outline:2px solid #fff;outline-offset:2px}
 .pause-resume .mdi{color:#fff}
 #save-error{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:80;display:none;max-width:92vw;padding:10px 14px;background:#6d1717;color:#fff;border:2px solid #fff;font-size:20px;text-align:center}
-@media(max-width:560px){.world-row{flex-wrap:wrap}.world-row span,.world-row input{flex-basis:100%}.world-row .gfx-toggle{flex:1}.pause-box{padding:18px 16px 20px}.pause-title{font-size:13px}}
+@media(max-width:560px){.worlds-box{width:min(460px,96vw);padding:22px 16px 18px;gap:12px}.worlds-box .gfx-title{font-size:13px;padding-bottom:12px}.worlds-create{flex-direction:column}.worlds-create button{width:100%;padding:11px 8px}.worlds-list{max-height:48vh}.world-row{flex-wrap:wrap;gap:8px}.world-name,.world-row input{flex-basis:100%}.world-actions{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.world-row .gfx-toggle{flex:1;padding:8px 4px;font-size:16px}.worlds-box .gfx-back{min-width:0;width:100%;padding:11px 12px;font-size:11px}.pause-box{padding:18px 16px 20px}.pause-title{font-size:13px}}
 </style>
 </head>
 <body>
@@ -198,14 +207,14 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
 </div>
 <div id="worldsmenu">
   <div class="gfx-box worlds-box">
-    <div class="gfx-title">MUNDOS</div>
+    <div class="gfx-title">SELECIONE UM MUNDO</div>
     <form class="worlds-create" id="world-create-form">
-      <input id="world-name-input" maxlength="32" placeholder="Nome do mundo" aria-label="Nome do mundo">
-      <button class="gfx-toggle" type="submit">Criar</button>
+      <input id="world-name-input" maxlength="32" placeholder="Nome do novo mundo" aria-label="Nome do novo mundo" autocomplete="off">
+      <button class="gfx-toggle" type="submit">CRIAR MUNDO</button>
     </form>
-    <div id="worlds-error" role="alert"></div>
+    <div id="worlds-error" role="alert" aria-live="polite"></div>
     <div class="worlds-list" id="worlds-list"></div>
-    <button class="btn gfx-back" id="worlds-back">VOLTAR</button>
+    <button class="btn gfx-back" id="worlds-back">VOLTAR AO MENU</button>
   </div>
 </div>
 <div id="pausemenu" style="display:none;position:fixed;inset:0;z-index:24;align-items:center;justify-content:center;padding:12px">
@@ -3668,7 +3677,7 @@ function showPlayMenu(){
 async function refreshWorldList(){
   worldsListEl.replaceChildren();
   try{
-    const worlds=(await listWorlds()).sort((a,b)=>b.updatedAt-a.updatedAt);
+    const worlds=(await listWorlds()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
     for(const meta of worlds)worldsListEl.appendChild(worldRow(meta,refreshWorldList));
     if(!worlds.length){const empty=document.createElement('div');empty.className='gfx-hint';empty.textContent='Ainda não há mundos. Crie um para começar.';worldsListEl.appendChild(empty);}
     worldsErrorEl.textContent='';
@@ -3676,22 +3685,29 @@ async function refreshWorldList(){
 }
 function worldRow(meta,onChange){
   const row=document.createElement('div');row.className='world-row';
-  const name=document.createElement('span');name.textContent=meta.name;
-  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.className='gfx-toggle';b.textContent=label;b.onclick=action;return b;};
+  const name=document.createElement('span');name.className='world-name';name.textContent=meta.name;
+  const actions=document.createElement('div');actions.className='world-actions';
+  const button=(label,action,className='')=>{const b=document.createElement('button');b.type='button';b.className=`gfx-toggle ${className}`.trim();b.textContent=label;b.onclick=action;return b;};
   const startRename=()=>{
-    const input=document.createElement('input');input.value=meta.name;input.maxLength=32;input.setAttribute('aria-label','Nome do mundo');
-    input.onkeydown=async e=>{
+    const input=document.createElement('input');input.value=meta.name;input.maxLength=32;input.setAttribute('aria-label',`Novo nome para ${meta.name}`);
+    const saveRename=async()=>{
+      if(!input.value.trim()){worldsErrorEl.textContent='Digite um nome para o mundo.';input.focus();return;}
+      try{await renameWorld(meta,input.value);await onChange();}catch(err){worldsErrorEl.textContent='Não foi possível renomear o mundo.';}
+    };
+    input.onkeydown=e=>{
       e.stopPropagation();
-      if(e.key==='Enter'){e.preventDefault();try{await renameWorld(meta,input.value);onChange();}catch(err){worldsErrorEl.textContent='Não foi possível renomear o mundo.';}}
+      if(e.key==='Enter'){e.preventDefault();saveRename();}
       if(e.key==='Escape')onChange();
     };
+    input.onblur=()=>{if(input.isConnected)input.replaceWith(name);};
     name.replaceWith(input);input.focus();input.select();
   };
-  row.append(name,
-    button('Abrir',async()=>{try{await loadWorld(meta);isWorldsOpen=false;worldsMenuEl.classList.remove('open');initAudio();requestLock();}catch(e){worldsErrorEl.textContent='Não foi possível abrir o mundo salvo.';}}),
-    button('Renomear',startRename),
-    button('Excluir',async()=>{if(!confirm(`Excluir o mundo “${meta.name}”?`))return;try{await deleteWorld(meta.id);onChange();}catch(e){worldsErrorEl.textContent='Não foi possível excluir o mundo.';}})
+  actions.append(
+    button('ABRIR',async()=>{try{await loadWorld(meta);isWorldsOpen=false;worldsMenuEl.classList.remove('open');initAudio();requestLock();}catch(e){worldsErrorEl.textContent='Não foi possível abrir o mundo salvo.';}},'world-open'),
+    button('RENOMEAR',startRename),
+    button('EXCLUIR',async()=>{if(!confirm(`Excluir o mundo “${meta.name}”?`))return;try{await deleteWorld(meta.id);await onChange();}catch(e){worldsErrorEl.textContent='Não foi possível excluir o mundo.';}},'world-delete')
   );
+  row.append(name,actions);
   return row;
 }
 worldNameInput.addEventListener('keydown',e=>{
