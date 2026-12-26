@@ -3689,7 +3689,7 @@ function worldRow(meta,onChange){
     name.replaceWith(input);input.focus();input.select();
   };
   row.append(name,
-    button('Abrir',async()=>{try{await loadWorld(meta);showPlayMenu();}catch(e){worldsErrorEl.textContent='Não foi possível abrir o mundo salvo.';}}),
+    button('Abrir',async()=>{try{await loadWorld(meta);isWorldsOpen=false;worldsMenuEl.classList.remove('open');initAudio();requestLock();}catch(e){worldsErrorEl.textContent='Não foi possível abrir o mundo salvo.';}}),
     button('Renomear',startRename),
     button('Excluir',async()=>{if(!confirm(`Excluir o mundo “${meta.name}”?`))return;try{await deleteWorld(meta.id);onChange();}catch(e){worldsErrorEl.textContent='Não foi possível excluir o mundo.';}})
   );
