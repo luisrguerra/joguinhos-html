@@ -3904,9 +3904,29 @@ function onLockChange(newLocked){
     }
   }
 }
+/* Logo após o ESC o Chrome recusa um novo requestPointerLock por ~1s. Como o
+   clique do usuário continua válido por alguns segundos, tentamos de novo
+   automaticamente, evitando que o jogador precise clicar duas vezes. */
+let lastGestureAt=0,lockRetryTimer=0;
+addEventListener('pointerdown',()=>{lastGestureAt=performance.now();},true);
 function requestLock(){
   if(isMobile){onLockChange(true);return;}
-  renderer.domElement.requestPointerLock();
+  clearTimeout(lockRetryTimer);
+  const gestureAt=lastGestureAt||performance.now();
+  const attempt=()=>{
+    const p=renderer.domElement.requestPointerLock();
+    if(p&&p.catch)p.catch(()=>retryLock(gestureAt));
+  };
+  attempt();
+}
+function retryLock(gestureAt){
+  if(locked||performance.now()-gestureAt>4000)return;
+  clearTimeout(lockRetryTimer);
+  lockRetryTimer=setTimeout(()=>{
+    if(locked)return;
+    const p=renderer.domElement.requestPointerLock();
+    if(p&&p.catch)p.catch(()=>retryLock(gestureAt));
+  },300);
 }
 function releaseLock(){
   if(isMobile){onLockChange(false);return;}
@@ -3915,6 +3935,9 @@ function releaseLock(){
 document.addEventListener('pointerlockchange',()=>{
   if(isMobile)return; // no celular o estado é gerido manualmente por requestLock/releaseLock
   onLockChange(document.pointerLockElement===renderer.domElement);
+});
+document.addEventListener('pointerlockerror',()=>{
+  if(!isMobile&&started&&!locked)retryLock(lastGestureAt);
 });
 let tod=.05,wind=0;
 const DAY_SKY=[.45,.69,.99],NIGHT_SKY=[.012,.018,.055],DUSK_SKY=[.99,.47,.24];
