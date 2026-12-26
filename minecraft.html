@@ -3706,9 +3706,9 @@ worldCreateForm.addEventListener('submit',async e=>{
 });
 worldsBack.addEventListener('click',()=>{isWorldsOpen=false;worldsMenuEl.classList.remove('open');});
 playbtn.addEventListener('click',()=>{
+  if(isMobile && document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(()=>{});}
   if(!currentWorld){showWorldsMenu();return;}
   initAudio();playbtn.blur();
-  if(isMobile && document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(()=>{});}
   requestLock();
 });
 pauseResumeBtn.addEventListener('click',()=>requestLock());
