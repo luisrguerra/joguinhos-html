@@ -239,7 +239,7 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
         <div class="gfx-value" id="rd-value">15 chunks · 240 blocos</div>
       </div>
     </div>
-    <div class="gfx-hint">Afeta o raio de chunks carregados e a névoa. Valores maiores exigem mais do dispositivo.</div>
+    <div class="gfx-hint">Afeta o raio de chunks carregados e a névoa.</div>
     <div class="gfx-row">
       <label class="gfx-label" for="res-slider">Resolução interna</label>
       <div class="gfx-control">
@@ -247,7 +247,7 @@ body.mobile #itemname{bottom:64px;bottom:calc(64px + env(safe-area-inset-bottom)
         <div class="gfx-value" id="res-value">100%</div>
       </div>
     </div>
-    <div class="gfx-hint">Reduz a resolução do render 3D sem mudar o tamanho da tela. Valores menores melhoram o desempenho.</div>
+    <div class="gfx-hint">Reduz a resolução do render 3D sem mudar o tamanho da tela.</div>
     <div class="gfx-row">
       <div class="gfx-label" id="shading-label">Sombreamento dos blocos</div>
       <div class="gfx-control">
@@ -3811,7 +3811,7 @@ function setResolution(v){
 function setBlockShading(mode){
   if(mode===blockShading)return;
   blockShading=mode;
-  shadingToggle.textContent=mode==='basic'?'Básico (leve e otimizado)':'Normal';
+  shadingToggle.textContent=mode==='basic'?'Básico':'Normal';
   shadingToggle.setAttribute('aria-pressed',String(mode==='basic'));
   for(const ch of chunks.values()){
     if(ch.mesh){destroyMesh(ch.mesh);ch.mesh=null;}
